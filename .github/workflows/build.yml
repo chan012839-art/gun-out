@@ -9,7 +9,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npx electron-packager . gun out --platform=win32 --arch=x64 --out=dist --ignore=dist
+      - run: npx electron-builder --win portable --publish
       - uses: actions/upload-artifact@v4
         with:
           name: gun out-exe
