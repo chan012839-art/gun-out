@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>gun out - 5 Stages (2D / 3D Toggle)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0e061c;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+    .font-title {
+      font-family: 'Black Han Sans', sans-serif;
+      letter-spacing: 0.04em;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .glass-purple {
+      background: rgba(24, 11, 46, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      box-shadow: 0 10px 30px rgba(8, 3, 18, 0.7);
+    }
+    .weapon-card {
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .weapon-card:hover {
+      transform: translateY(-2px);
+    }
+    .weapon-card.selected {
+      border-color: #f0abfc;
+      background: linear-gradient(135deg, rgba(112, 26, 117, 0.85), rgba(46, 16, 101, 0.95));
+      box-shadow: 0 0 20px rgba(217, 70, 239, 0.45);
+    }
+    .stage-btn.selected {
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.5);
+      transform: scale(1.04);
+    }
+    .skill-btn:active {
+      transform: scale(0.93);
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden bg-[#0e061c]">
+
+  <!-- 1. 시작 화면 -->
+  <div
+    id="startScreen"
+    class="relative z-30 w-full h-full overflow-y-auto flex flex-col items-center justify-start sm:justify-center bg-[radial-gradient(circle_at_top,#3b1578_0%,#190a36_55%,#0b0417_100%)] px-4 py-5 text-center"
+  >
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-950/85 border border-purple-400/35 text-[11px] font-mono-num font-bold text-purple-200 mb-1.5">
+      <span>DYNAMIC DIFFICULTY</span>
+      <span class="text-purple-500">•</span>
+      <span>YELLOW BUSH</span>
+      <span class="text-purple-500">•</span>
+      <span>2D / 3D MODE</span>
+    </div>
+
+    <h1 class="font-title text-5xl sm:text-6xl uppercase text-transparent bg-clip-text bg-gradient-to-b from-white via-purple-200 to-fuchsia-400 drop-shadow-[0_6px_30px_rgba(192,132,252,0.55)] mb-1">
+      gun out
+    </h1>
+    <p class="max-w-md text-xs text-purple-200/80 leading-relaxed mb-3">
+      초반엔 빠르게 성장하고, 거세지는 후반 공세 속에선 노란 부쉬에 숨어 체력을 회복하며 스테이지 5까지 정복하세요!
+    </p>
+
+    <!-- 그래픽 모드 선택 (2D / 3D) -->
+    <div class="flex items-center gap-2 mb-3 bg-[#120724] p-1.5 rounded-2xl border border-purple-500/35">
+      <span class="text-[11px] font-mono-num font-bold text-purple-300 px-2">GRAPHICS:</span>
+      <button
+        id="mode3DBtn"
+        type="button"
+        class="px-4 py-1.5 rounded-xl font-mono-num text-xs font-extrabold bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow cursor-pointer transition-all"
+      >
+        🧊 3D 입체 모드
+      </button>
+      <button
+        id="mode2DBtn"
+        type="button"
+        class="px-4 py-1.5 rounded-xl font-mono-num text-xs font-extrabold bg-transparent text-purple-300 hover:text-white cursor-pointer transition-all"
+      >
+        ⚪ 2D 클래식
+      </button>
+    </div>
+
+    <!-- 스테이지 선택 영역 (1~5) -->
+    <div class="w-full max-w-3xl mb-3">
+      <div class="text-[11px] font-mono-num font-bold text-amber-300 mb-1.5 text-left px-1">
+        ▶ STAGE SELECT
+      </div>
+      <div id="stageGrid" class="grid grid-cols-5 gap-1.5 sm:gap-2"></div>
+    </div>
+
+    <!-- 9종 무기 선택 그리드 -->
+    <div class="w-full max-w-3xl mb-4">
+      <div class="text-[11px] font-mono-num font-bold text-fuchsia-300 mb-1.5 text-left px-1">
+        ▶ STARTER WEAPON
+      </div>
+      <div id="weaponGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-left"></div>
+    </div>
+
+    <button
+      id="startBtn"
+      type="button"
+      class="px-10 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-purple-500 to-indigo-500 hover:brightness-110 active:scale-95 text-white font-title text-2xl tracking-wider border-2 border-purple-200/60 shadow-[0_0_30px_rgba(192,132,252,0.5)] cursor-pointer mb-4"
+    >
+      STAGE 1 START
+    </button>
+  </div>
+
+  <!-- 2. 인게임 화면 -->
+  <div id="gameScreen" class="hidden relative w-full h-full overflow-hidden bg-[#130826]">
+    <canvas id="gameCanvas" class="block w-full h-full touch-none"></canvas>
+
+    <!-- 상단 HUD -->
+    <div class="pointer-events-none fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-start justify-between gap-2">
+      <div class="glass-purple rounded-2xl px-3.5 py-2 flex-1 max-w-md">
+        <div class="flex items-center justify-between text-[11px] font-mono-num font-extrabold mb-1">
+          <span id="hudStageText" class="text-cyan-300">STAGE 1</span>
+          <span id="hudScoreText" class="text-amber-300">SCORE: 0</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[#0a0414] overflow-hidden mb-2 border border-cyan-500/30">
+          <div id="hudGoalFill" class="h-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-all duration-150" style="width: 0%;"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] font-mono-num font-bold mb-1">
+          <span class="text-fuchsia-300">HP <span id="hudStealthBadge" class="hidden ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/25 border border-amber-300 text-amber-200 text-[10px]">🌾 은신·회복중</span></span>
+          <span id="hudHpText" class="text-white">120/120</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[#0a0414] overflow-hidden mb-2 border border-purple-500/25">
+          <div id="hudHpFill" class="h-full bg-gradient-to-r from-fuchsia-500 to-emerald-400 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] font-mono-num font-bold mb-1">
+          <span id="hudLvText" class="text-amber-300">LV.1 · COIN 0/5</span>
+          <span id="hudKillText" class="text-purple-200">KILLS: 0</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[#0a0414] overflow-hidden border border-purple-500/25">
+          <div id="hudExpFill" class="h-full bg-gradient-to-r from-amber-400 to-fuchsia-400 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="pointer-events-auto flex items-center gap-2">
+        <button
+          id="hudRenderToggleBtn"
+          type="button"
+          class="glass-purple px-3 h-11 rounded-2xl flex items-center justify-center font-mono-num font-extrabold text-xs text-cyan-300 hover:text-white cursor-pointer shadow-lg border border-cyan-400/40"
+        >
+          🧊 3D
+        </button>
+        <button
+          id="menuToggleBtn"
+          type="button"
+          class="glass-purple w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-lg text-fuchsia-300 hover:text-white cursor-pointer shadow-lg"
+        >
+          ☰
+        </button>
+      </div>
+    </div>
+
+    <div
+      id="joystickBase"
+      class="pointer-events-none fixed z-20 w-28 h-28 rounded-full bg-purple-900/40 border-2 border-fuchsia-300/45 backdrop-blur-xs flex items-center justify-center opacity-0 transition-opacity duration-150"
+      style="left: 48px; bottom: 48px;"
+    >
+      <div
+        id="joystickKnob"
+        class="w-12 h-12 rounded-full bg-gradient-to-br from-fuchsia-300 to-purple-600 border-2 border-white/85 shadow-[0_6px_16px_rgba(217,70,239,0.55)] pointer-events-none"
+        style="transform: translate(0px, 0px);"
+      ></div>
+    </div>
+
+    <div class="fixed bottom-6 right-6 z-20">
+      <button
+        id="activeSkillBtn"
+        type="button"
+        class="skill-btn relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-br from-fuchsia-500 via-purple-600 to-indigo-800 border-2 border-fuchsia-200/85 shadow-[0_10px_28px_rgba(217,70,239,0.55)] flex flex-col items-center justify-center p-2 text-center cursor-pointer overflow-hidden touch-manipulation"
+      >
+        <span id="skillBtnIcon" class="text-2xl mb-0.5">⚡</span>
+        <span id="skillBtnName" class="font-extrabold text-[11px] text-white leading-tight">EX 스킬 [Q]</span>
+        <span id="skillStatusText" class="font-mono-num text-[10px] font-extrabold text-amber-300 mt-0.5">READY</span>
+      </button>
+    </div>
+
+    <div
+      id="skillBanner"
+      class="pointer-events-none fixed top-32 left-1/2 -translate-x-1/2 z-30 opacity-0 scale-90 transition-all duration-200 px-5 py-2 rounded-full bg-gradient-to-r from-fuchsia-950/95 via-purple-900/95 to-indigo-950/95 border-2 border-amber-300/80 shadow-[0_0_25px_rgba(245,158,11,0.5)] text-center"
+    >
+      <span id="skillBannerText" class="font-title text-base sm:text-lg text-amber-300 tracking-wide"></span>
+    </div>
+  </div>
+
+  <!-- 3. 메뉴 모달 -->
+  <div
+    id="menuModal"
+    class="hidden fixed inset-0 z-40 flex items-center justify-center bg-[#090314]/88 backdrop-blur-md p-4"
+  >
+    <div class="glass-purple w-full max-w-md rounded-3xl p-6 border border-fuchsia-400/50 shadow-2xl text-left">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-purple-500/30">
+        <h2 class="font-title text-2xl text-white">GAME MENU</h2>
+        <button id="closeMenuBtn" class="text-purple-300 hover:text-white font-bold text-lg cursor-pointer px-2">✕</button>
+      </div>
+
+      <div class="mb-5">
+        <div class="text-xs font-mono-num text-purple-300/80 mb-2">보유 중인 장비 현황</div>
+        <div id="menuWeaponList" class="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button
+          id="resumeBtn"
+          type="button"
+          class="w-full py-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white font-extrabold text-sm shadow cursor-pointer"
+        >
+          게임 재개
+        </button>
+        <button
+          id="exitToMenuBtn"
+          type="button"
+          class="w-full py-3 rounded-2xl bg-purple-950 hover:bg-purple-900 text-rose-300 font-bold text-sm border border-purple-500/40 cursor-pointer"
+        >
+          타이틀로 나가기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 레벨업 모달 -->
+  <div
+    id="levelUpModal"
+    class="hidden fixed inset-0 z-40 flex items-center justify-center bg-[#090314]/86 backdrop-blur-md p-4"
+  >
+    <div class="glass-purple w-full max-w-lg rounded-3xl p-5 sm:p-6 border border-fuchsia-400/55 shadow-[0_0_60px_rgba(192,132,252,0.35)]">
+      <div class="text-center mb-4">
+        <div id="modalBadge" class="inline-block px-3.5 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-300/60 text-fuchsia-200 font-mono-num text-xs font-extrabold mb-1">
+          LEVEL UP!
+        </div>
+        <h2 id="modalTitle" class="font-title text-2xl text-white">보급 카드 선택</h2>
+      </div>
+      <div id="levelUpCards" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+
+  <!-- 5. 클리어 화면 -->
+  <div
+    id="clearScreen"
+    class="hidden fixed inset-0 z-40 flex items-center justify-center bg-[#090314]/90 backdrop-blur-md p-4"
+  >
+    <div class="glass-purple w-full max-w-md rounded-3xl p-6 text-center border-2 border-amber-400/70 shadow-[0_0_50px_rgba(250,204,21,0.35)]">
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-300 font-mono-num text-xs font-extrabold mb-2">
+        STAGE MISSION COMPLETED
+      </div>
+      <h2 id="clearTitle" class="font-title text-4xl text-amber-300 mb-2">STAGE 1 CLEAR!</h2>
+      <p id="clearDesc" class="text-xs text-purple-100/90 mb-4 leading-relaxed">적 공세를 격파하고 미션을 정복했습니다!</p>
+      <div class="bg-[#120624] rounded-2xl p-3 mb-5 border border-purple-500/30 font-mono-num text-xs flex justify-around">
+        <div>
+          <div class="text-purple-300/70">최종 점수</div>
+          <div id="clearScoreVal" class="text-amber-300 font-extrabold text-base mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-purple-300/70">처치 수</div>
+          <div id="clearKillVal" class="text-fuchsia-300 font-extrabold text-base mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button
+          id="nextStageBtn"
+          type="button"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 text-slate-950 font-title text-xl tracking-wide shadow-lg cursor-pointer"
+        >
+          다음 스테이지 플레이 ▶
+        </button>
+        <button
+          id="clearToTitleBtn"
+          type="button"
+          class="w-full py-3 rounded-2xl bg-purple-950 hover:bg-purple-900 text-purple-200 font-bold text-xs border border-purple-500/40 cursor-pointer"
+        >
+          타이틀 화면으로 이동
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 게임 오버 화면 -->
+  <div
+    id="endScreen"
+    class="hidden fixed inset-0 z-40 flex items-center justify-center bg-[#090314]/88 backdrop-blur-md p-4"
+  >
+    <div class="glass-purple w-full max-w-md rounded-3xl p-6 text-center border border-rose-500/40">
+      <h2 class="font-title text-4xl text-rose-400 mb-2">GAME OVER</h2>
+      <p id="overStatsText" class="text-xs text-purple-200/80 mb-6">쓰러졌습니다.</p>
+      <div class="flex flex-col gap-2.5">
+        <button
+          id="retryBtn"
+          type="button"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white font-extrabold text-sm shadow cursor-pointer"
+        >
+          현재 스테이지 다시 도전
+        </button>
+        <button
+          id="overToTitleBtn"
+          type="button"
+          class="w-full py-3 rounded-2xl bg-purple-950 hover:bg-purple-900 text-purple-200 font-bold text-xs border border-purple-500/40 cursor-pointer"
+        >
+          타이틀로 나가기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="toastBox"
+    class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] px-4 py-2 rounded-full bg-[#240d47]/95 border border-amber-300/70 text-amber-200 text-xs font-extrabold shadow-2xl text-center"
+  ></div>
+
+  <script>
+    const STAGE_DATA = {
+      1: { name: "네온 퍼플 시티", bgColor: "#140829", gridColor: "rgba(192, 132, 252, 0.16)", accentColor: "rgba(217, 70, 239, 0.08)", mapPattern: "grid", targetKills: 500, targetScore: 18000, hpMult: 1.05, speedMult: 1.05, dpsMult: 0.95, spawnInterval: 0.56, zombieColor: "#e11d48", zombieDark: "#881337", eliteColor: "#fb923c", eliteDark: "#9a3412", bossColor: "#f43f5e", bossDark: "#9f1239" },
+      2: { name: "크림슨 용암 지대", bgColor: "#22070b", gridColor: "rgba(251, 113, 133, 0.18)", accentColor: "rgba(249, 115, 22, 0.12)", mapPattern: "lava", targetKills: 850, targetScore: 36000, hpMult: 1.65, speedMult: 1.18, dpsMult: 1.35, spawnInterval: 0.45, zombieColor: "#f97316", zombieDark: "#9a3412", eliteColor: "#facc15", eliteDark: "#854d0e", bossColor: "#dc2626", bossDark: "#7f1d1d" },
+      3: { name: "에메랄드 독성 늪지", bgColor: "#061f18", gridColor: "rgba(52, 211, 153, 0.18)", accentColor: "rgba(163, 230, 53, 0.1)", mapPattern: "swamp", targetKills: 1350, targetScore: 65000, hpMult: 2.40, speedMult: 1.32, dpsMult: 1.75, spawnInterval: 0.36, zombieColor: "#84cc16", zombieDark: "#3f6212", eliteColor: "#2dd4bf", eliteDark: "#115e59", bossColor: "#10b981", bossDark: "#064e3b" },
+      4: { name: "프로스트 빙하 요새", bgColor: "#061629", gridColor: "rgba(56, 189, 248, 0.2)", accentColor: "rgba(186, 230, 253, 0.1)", mapPattern: "ice", targetKills: 1950, targetScore: 105000, hpMult: 3.40, speedMult: 1.45, dpsMult: 2.20, spawnInterval: 0.28, zombieColor: "#6366f1", zombieDark: "#312e81", eliteColor: "#38bdf8", eliteDark: "#075985", bossColor: "#3b82f6", bossDark: "#1e3a8a" },
+      5: { name: "골든 어비스 코어", bgColor: "#1c1304", gridColor: "rgba(251, 191, 36, 0.22)", accentColor: "rgba(245, 158, 11, 0.14)", mapPattern: "abyss", targetKills: 2650, targetScore: 165000, hpMult: 4.70, speedMult: 1.60, dpsMult: 2.75, spawnInterval: 0.22, zombieColor: "#eab308", zombieDark: "#713f12", eliteColor: "#f43f5e", eliteDark: "#881337", bossColor: "#f8fafc", bossDark: "#475569" }
+    };
+
+    const WEAPON_DATA = {
+      gun: { name: "비비탄 권총", icon: "🔫", desc: "가장 가까운 적에게 고위력 탄환 고속 연사", skillName: "360° 탄막 폭풍" },
+      bat: { name: "야구방망이", icon: "🏏", desc: "초고속 광역 회전 강타 및 적당한 넉백", skillName: "메가 홈런 충격파" },
+      gum: { name: "통통 풍선껌", icon: "🫧", desc: "벽을 튕기며 관통하는 왕풍선 연사", skillName: "자이언트 버블 폭격" },
+      molotov: { name: "화염병", icon: "🍾", desc: "적 위치에 불장판 생성", skillName: "지옥불 화염 고리" },
+      lightning: { name: "번개 발사기", icon: "⚡", desc: "하늘에서 벼락을 내리꽂아 적 감전", skillName: "천벌의 뇌전 폭풍" },
+      laser: { name: "레이저 건", icon: "🌀", desc: "관통 에너지 빔 발사", skillName: "초거대 파괴광선" },
+      sniper: { name: "관통 저격총", icon: "🎯", desc: "초고속 관통 저격탄", skillName: "궤도 레일건 일제사격" },
+      freeze: { name: "냉동 확산탄", icon: "❄️", desc: "주변 적을 둔화시키는 냉기 파동 발사", skillName: "절대영도 블리자드" },
+      missile: { name: "미사일 런처", icon: "🚀", desc: "유도 미사일 폭발 발사", skillName: "전탄 유도 폭격" }
+    };
+
+    const ZOOM_SCALE = 0.78;
+    let selectedStarter = 'gun';
+    let currentStage = 1;
+    let renderMode = '3d'; // '3d' | '2d'
+    let unlockedStage = parseInt(localStorage.getItem('gunout_unlocked_stage') || '1', 10);
+    if (isNaN(unlockedStage) || unlockedStage < 1) unlockedStage = 1;
+    if (unlockedStage > 5) unlockedStage = 5;
+
+    let gameRunning = false;
+    let isPaused = false;
+    let rewardQueue = [];
+    let lastTime = 0;
+    let animId = null;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // =========================================================================
+    // [커스텀 이미지 설정]
+    // 1) ./assets/player.png 및 ./assets/zombie.png 파일로 사용하거나,
+    // 2) 아래 DATA_URL 상수에 'data:image/png;base64,...' 문자열을 붙여넣어 바로 사용할 수 있습니다.
+    // =========================================================================
+const CUSTOM_PLAYER_IMAGE_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAF6ElEQVR4nO2dv24cNxDGR0H6GIjLIE0KFbYAI7CVLoAeIMgLWIULV0kTB0iZIqUB2wGiVClSXF7A8AMIcBdJMARYLlSkMVw6gPMEl8I3J96Y5PHvLsn5fpV0u8flLvl9M+Ry94gAAAAAAAAAAAAAAADjszN3BQqxrFDmKNfGy0dzVwDMS8+9/APV37l1M7vQ0/ML+VHP12grPZyc1d5LNHYIokP0cL2iQAhQTqs9eq36KZT+83dfERHRL7//7dzHEhqI2r1+wcABlNNSD55U9URXyjfxuQBjuEFL1y8JOIByPp7x2BvZfW3Vm2oPUbl0h5Dv9MgcHaBYw7MVx5Zhs/6QbSOCEKCcqZKY4gne6flFUlmxCrdZP5JAMAy1e3DxRC817puEuEDgpBAcAPRNrR7cpPKJiucATLdOUKPiRRO+Ug3vI+RegI0RQgFCgHJK9txmhnpTAQcA3VNiKrhawgfqAwdQTo4DVFd+y/F/FLJDQMmEL+Sz2mjrdAgBykl1gBpP4jSBz3VGdAc4gHJSJzCWuWqQSnuxOMoqL4UvD7/PLaLbCSAGDqCc2B6cPd3bgvJDiHSHbp0gqQOUaPy3L0+IiOjlq1dERLR340ZSmaV5fX7i3DZip0AIUM4ky8Jtyu8cVvdS/N8dcADlJDnAtvv0rsmUHtT/+a19IvLnAiMBB1BOrAOsY59cq2dTvU3xn968s/H/wd7++u/l8n1I/ffiNLJaccg67OxchXCuAzO6E6QmgTu0SoB6GddXotvkj0EIUE7xRaEvFkfrRMpGiKX6vl+ClDq8Pj8xJ4K6Vz4DB1DO5O8HYGXxFDAz5VRwbYfpCTiAcmZ7RQwrXjqB5PpeebX2MCE1FXO+IygIbqxS43HY/yYIAcqp8nRwjMW2th7AxSoUDTP8Y+AAypk9B2hd+aMDB1BO1VfEjDDcMoahw8V/IjiAetABlDPJW8J6DAWWGUiEADAeNYaBa/X/dPgNEV2pqQcn4Lpy3R8unvGmJQ3oAlXeEsYXT/Jw8azpTnB9b99bd4NhOgJCgHKKO4BLQQwrqSUnkLbvwnABOAAYg0lzAJMWnCBU+UTIAcCgFH9TaChyiEg0jRuYxwtRvoPunwpmck5go+Et4+boCyxslojSO4VrLWFOnWznuKLbjoAQoJxsB5CKsqk4w2qt5YWQc0zXcT3nCgcAfVJlSdjzp4+IiOjrb38koiulpKgyxGFc+6Ygy5fn0gCupDvJheAAyqm6KNTmBKkqlco0y+FtOU4jj8F1D8RUZc18YH2cu4f3iIjor8Wf5rboY0+yKtjsCLGN5Gp4XyiI7WgZDU9E7xtDNISkWKfghpf/G8ePAiFAOcWGgTWGa75JJZ/KQ4eiqXWWSFWapCoz9lir40S3JxxAOcUd4I/HP3i/dP/BE+vntqROfi63+UiJjduUfHB717rt+OzS+T3zO7yfmTO4ynQdR9ZRnB8cAMQx27OB0jm2KVtuj427NeN0jIpbo3gH2P3is6j9zY5gu/PHd/Vslu5rOLktpJG37eOz+rnAMBBkMfvj4duWhvHntvv7vVlviIP49vGFsRXRC1XgAMrJ/t1AmZyF3jWLXRTqc4LRCFC69TspeQAcQDnJvxuYG3851sWu+WMHaCH+h8R020TQBAS3a/ZMYGpD5HaAFvDV3VHP5paOIQQoZ7ZhIDtH6KPjUlHmfXuZeN49vEfXrn1CRETv3v1HRLTxv9zGydPzp4/o8p831uPff/AkdYl6c6o3gQMoZ7YcQHJ8dumdCo5hmwPkzv0Hxv6mlc/AAZQz+1Qwc3B716r2mAdPfHcUj3771VlmLFtcqQvlM7MPA21M8VRPCfBkEOie5HsBsUuZJDUUOUXZowEHUE7xewEtrppJIXS5+grkAKBPkn87+Pjs0vqU6pYHMHpQSswrb3o4Hy858wDrXxInQuLVKwgByin+nkDHXboerXK087ECB1AOOoBy0AGUUyKWhQybeoyZo57XBnAA5aADAAAAAAAAAAAAAAAAwPD8D6/HXbDfBoATAAAAAElFTkSuQmCC';
+    const CUSTOM_ZOMBIE_IMAGE_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAD0klEQVR4nO3dP2gUQRTHcU8EwSp2RgIqCViJ2tgKBgULEUHBIp1/GjuDZSrbqCBYiEIKg5UQxEBAsdDGUsRGMaKVWggGBNHqLIS9J+zLzbA7O3P3+36qZdib3YPH7+3u7e5t2QIAAAAAAAAAGHO93Dvg6ff7/brxXq9X7D6Poq25dwB5UQDituXeAS/qz0wfi1rfok2EIwHEUQDisrQAG+Ne1K/cflg77q3vzU872BwJII4CENdZC/Bi34v6d6/e1o5761t2fi4obY4EEEcBiEvaAkJif3V5pVqemZ6pltc/rg+d31vnwpFz1fKB45ND9025HZAA4igAca23gJDYt0f4S1NLgw//MRNNORsIWcdYvHWtdty2BuV2QAKIowDEdXYhyB7t29i/PH8+6Xafrb6sHV98MGgNyu2ABBBHAYjrrAV4se9F9I1Lj2vH5++dbmV/7HZ/fv/dypyjiAQQRwGIa/0o1x5F7z28sxq/u7ZQLcfGvqdJO/C2tefQRLX8+fWPanlczwhIAHEUgLjOzgK82EdeJIA4CkAcBSCOAhBHAYhLehaw8e1XyunRAhJAHAUgLulvAROT26vx2bmD1fK+/bvb3ux/Ht15UTt+9srRqM/yWwDGHgUgrrMWYNl24IltE17se7x2cH9hrVre+Dp4CIEWgLFEAYhr/UKQjUqvHTxffjN0ntm5wXLqs4ZP778knb9kJIA4CkBcZ0e2IWcHnpCzhiZsS1I48rdIAHEUgLgsERfywufYNtGW1C2gtJddkwDiKABxWV4WHRJxTc4aYsXGfmyMx36XLl9SQQKIowDEUQDisv9nUAjbo3Np0sft+hO7dgz9rF0/9fEACSCOAhBXVAvo8tQvZB8suz8Xr58cOo9d37aw2HaQGgkgjgIQl70FhDxI0iUvur0YD2kHljePtw5XApEUBSAuewuw7FFx6juB/X34UDse++NOSIyX8Jd2JIA4CkBcUS1gVHjtwFsnZJ5cSABxFIC4olqAfalUl8/rhTyr6CkhxpsgAcRRAOKKagEl4NlASKEAxGWPuBLuArJoAZBCAYgrKuJyPTauFvsWCSCOAhBX7IWgkDtt2qIW+xYJII4CEJe9BXgXgrz77b379mNj3G63yzdylIYEEEcBiMsed01+C2jycqcSHssqAQkgjgIQl/0sILXYd/V0+X6eEpAA4igAcdlbQMhjViGfjcUfW/9DAoijAMRlbwHWuB5pl4wEEEcBiJOK3C7PMkYFCSCOAhCXNOKeXD1RRe6pm097deOjyPsudnxUkADiKAAAAAAAAAAAAMbbX8o4Yj0CgC/pAAAAAElFTkSuQmCC';
+    const playerImg = new Image();
+    let isPlayerImgLoaded = false;
+    playerImg.onload = () => { isPlayerImgLoaded = true; };
+    playerImg.onerror = () => { isPlayerImgLoaded = false; };
+    playerImg.src = CUSTOM_PLAYER_IMAGE_SRC && CUSTOM_PLAYER_IMAGE_SRC.trim()
+      ? CUSTOM_PLAYER_IMAGE_SRC.trim()
+      : './assets/player.png';
+
+    const zombieImg = new Image();
+    let isZombieImgLoaded = false;
+    zombieImg.onload = () => { isZombieImgLoaded = true; };
+    zombieImg.onerror = () => { isZombieImgLoaded = false; };
+    zombieImg.src = CUSTOM_ZOMBIE_IMAGE_SRC && CUSTOM_ZOMBIE_IMAGE_SRC.trim()
+      ? CUSTOM_ZOMBIE_IMAGE_SRC.trim()
+      : './assets/zombie.png';
+
+    function isFiniteNum(v) {
+      return typeof v === 'number' && Number.isFinite(v);
+    }
+
+    function safeLinearGradient(x0, y0, x1, y1) {
+      if (!isFiniteNum(x0) || !isFiniteNum(y0) || !isFiniteNum(x1) || !isFiniteNum(y1)) {
+        return null;
+      }
+      return ctx.createLinearGradient(x0, y0, x1, y1);
+    }
+
+    function safeRadialGradient(x0, y0, r0, x1, y1, r1) {
+      if (
+        !isFiniteNum(x0) || !isFiniteNum(y0) || !isFiniteNum(r0) ||
+        !isFiniteNum(x1) || !isFiniteNum(y1) || !isFiniteNum(r1) ||
+        r0 < 0 || r1 < 0
+      ) {
+        return null;
+      }
+      return ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
+    }
+
+    const startScreen = document.getElementById('startScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const endScreen = document.getElementById('endScreen');
+    const clearScreen = document.getElementById('clearScreen');
+    const menuModal = document.getElementById('menuModal');
+    const levelUpModal = document.getElementById('levelUpModal');
+
+    const state = {
+      player: null,
+      zombies: [],
+      bullets: [],
+      fireZones: [],
+      vfx: [],
+      coins: [],
+      supplyBoxes: [],
+      bushes: [],
+      mapProps: [],
+      gameTime: 0,
+      kills: 0,
+      score: 0,
+      spawnTimer: 0,
+      eliteTimer: 0,
+      bossTimer: 0,
+      boxTimer: 0,
+      screenFlash: 0,
+      flashColor: 'rgba(255,255,255,0.25)',
+      keys: {},
+      joystick: { active: false, pointerId: null, startX: 0, startY: 0, dx: 0, dy: 0 }
+    };
+
+    function showToast(msg) {
+      const tb = document.getElementById('toastBox');
+      tb.textContent = msg;
+      tb.classList.remove('hidden');
+      clearTimeout(tb._timer);
+      tb._timer = setTimeout(() => { tb.classList.add('hidden'); }, 2200);
+    }
+
+    function setRenderMode(mode) {
+      renderMode = mode;
+      const btn3d = document.getElementById('mode3DBtn');
+      const btn2d = document.getElementById('mode2DBtn');
+      const hudBtn = document.getElementById('hudRenderToggleBtn');
+
+      if (mode === '3d') {
+        btn3d.className = 'px-4 py-1.5 rounded-xl font-mono-num text-xs font-extrabold bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow cursor-pointer transition-all';
+        btn2d.className = 'px-4 py-1.5 rounded-xl font-mono-num text-xs font-extrabold bg-transparent text-purple-300 hover:text-white cursor-pointer transition-all';
+        hudBtn.textContent = '🧊 3D';
+      } else {
+        btn2d.className = 'px-4 py-1.5 rounded-xl font-mono-num text-xs font-extrabold bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white shadow cursor-pointer transition-all';
+        btn3d.className = 'px-4 py-1.5 rounded-xl font-mono-num text-xs font-extrabold bg-transparent text-purple-300 hover:text-white cursor-pointer transition-all';
+        hudBtn.textContent = '⚪ 2D';
+      }
+    }
+
+    document.getElementById('mode3DBtn').addEventListener('click', () => setRenderMode('3d'));
+    document.getElementById('mode2DBtn').addEventListener('click', () => setRenderMode('2d'));
+    document.getElementById('hudRenderToggleBtn').addEventListener('click', () => {
+      const next = renderMode === '3d' ? '2d' : '3d';
+      setRenderMode(next);
+      showToast(next === '3d' ? '🧊 3D 입체 그래픽 모드로 전환!' : '⚪ 2D 클래식 그래픽 모드로 전환!');
+    });
+
+    function renderStageSelect() {
+      const stageGrid = document.getElementById('stageGrid');
+      stageGrid.innerHTML = '';
+      for (let s = 1; s <= 5; s++) {
+        const sData = STAGE_DATA[s];
+        const isUnlocked = s <= unlockedStage;
+        const isSelected = s === currentStage;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `stage-btn rounded-xl p-2 border transition-all flex flex-col items-center justify-center ${
+          isUnlocked ? 'bg-gradient-to-br from-purple-700 to-indigo-900 border-white/40 text-white cursor-pointer' : 'bg-[#120724] border-purple-500/20 text-purple-400/40 cursor-not-allowed'
+        } ${isSelected ? 'selected' : ''}`;
+        btn.innerHTML = `
+          <span class="font-title text-sm sm:text-base">${isUnlocked ? `STG ${s}` : '🔒'}</span>
+          <span class="text-[9px] font-mono-num truncate w-full text-center opacity-90">${isUnlocked ? sData.name.split(' ')[0] : '잠김'}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (!isUnlocked) {
+            showToast(`STAGE ${s - 1}을 먼저 클리어하세요!`);
+            return;
+          }
+          currentStage = s;
+          renderStageSelect();
+        });
+        stageGrid.appendChild(btn);
+      }
+      document.getElementById('startBtn').textContent = `STAGE ${currentStage} START`;
+    }
+
+    function initWeaponGrid() {
+      const grid = document.getElementById('weaponGrid');
+      grid.innerHTML = '';
+      Object.keys(WEAPON_DATA).forEach(k => {
+        const w = WEAPON_DATA[k];
+        const card = document.createElement('div');
+        card.className = `weapon-card p-2.5 rounded-2xl border border-purple-500/30 bg-[#160a2b] cursor-pointer flex items-center gap-2.5 ${k === selectedStarter ? 'selected' : ''}`;
+        card.innerHTML = `
+          <div class="text-2xl">${w.icon}</div>
+          <div class="overflow-hidden">
+            <div class="font-bold text-xs text-white truncate">${w.name}</div>
+            <div class="text-[10px] text-purple-300/70 truncate">${w.skillName}</div>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          selectedStarter = k;
+          document.querySelectorAll('.weapon-card').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    renderStageSelect();
+    initWeaponGrid();
+
+    function showSkillBanner(text) {
+      const banner = document.getElementById('skillBanner');
+      const bannerText = document.getElementById('skillBannerText');
+      bannerText.textContent = text;
+      banner.classList.remove('opacity-0', 'scale-90');
+      banner.classList.add('opacity-100', 'scale-100');
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'scale-100');
+        banner.classList.add('opacity-0', 'scale-90');
+      }, 1500);
+    }
+
+    function updateSkillButtonUI() {
+      const wInfo = WEAPON_DATA[selectedStarter] || WEAPON_DATA.gun;
+      document.getElementById('skillBtnIcon').textContent = wInfo.icon;
+      document.getElementById('skillBtnName').textContent = `${wInfo.skillName}`;
+    }
+
+    function generateStageMapProps() {
+      state.mapProps = [];
+      for (let i = 0; i < 65; i++) {
+        state.mapProps.push({
+          x: (Math.random() - 0.5) * 4200,
+          y: (Math.random() - 0.5) * 4200,
+          r: 22 + Math.random() * 40,
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    // 브롤스타즈 스타일 사각 타일형 노란 부쉬 생성
+    function createBushPatch(cx, cy, cols, rows) {
+      const tileSize = 26;
+      const w = cols * tileSize;
+      const h = rows * tileSize;
+      const blades = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          blades.push({
+            rx: c * tileSize + tileSize * 0.5,
+            ry: r * tileSize + tileSize * 0.5,
+            phase: (r * 0.7 + c * 0.9) + Math.random() * 1.5,
+            scale: 0.92 + Math.random() * 0.16
+          });
+        }
+      }
+      return {
+        x: cx,
+        y: cy,
+        cols,
+        rows,
+        tileSize,
+        w,
+        h,
+        blades,
+        sway: Math.random() * Math.PI * 2
+      };
+    }
+
+    function generateBushes() {
+      state.bushes = [];
+      // 시작 지점 근처 사각 노란 부쉬 2개 보장
+      state.bushes.push(createBushPatch(-240, -170, 5, 4));
+      state.bushes.push(createBushPatch(260, 190, 5, 5));
+
+      const shapes = [
+        [4, 4], [5, 4], [5, 5], [6, 4], [4, 6], [6, 5]
+      ];
+      for (let i = 0; i < 24; i++) {
+        const bx = (Math.random() - 0.5) * 3800;
+        const by = (Math.random() - 0.5) * 3800;
+        if (Math.hypot(bx, by) < 210) continue;
+        const [cols, rows] = shapes[Math.floor(Math.random() * shapes.length)];
+        state.bushes.push(createBushPatch(bx, by, cols, rows));
+      }
+    }
+
+    function isPlayerInsideBush(p, b) {
+      if (!p || !b) return false;
+      const halfW = b.w * 0.5 - 6;
+      const halfH = b.h * 0.5 - 6;
+      return Math.abs(p.x - b.x) <= halfW && Math.abs(p.y - b.y) <= halfH;
+    }
+
+    function startGame() {
+      const sData = STAGE_DATA[currentStage] || STAGE_DATA[1];
+      const baseMaxCd = selectedStarter === 'gum' ? 1100 : 480;
+
+      state.player = {
+        x: 0, y: 0, radius: 18, speed: 4.4, maxHp: 120, hp: 120,
+        coins: 0, level: 1,
+        coinTarget: 5,
+        starterWeapon: selectedStarter,
+        weapons: { [selectedStarter]: 1 },
+        skillLevel: 1,
+        skillCooldown: 0,
+        skillMaxCooldown: baseMaxCd,
+        shootTimers: {},
+        batAngle: 0,
+        lastAimAngle: 0,
+        walkCycle: 0,
+        isMoving: false,
+        inBush: false,
+        healTickTimer: 0
+      };
+      state.zombies = [];
+      state.bullets = [];
+      state.fireZones = [];
+      state.vfx = [];
+      state.coins = [];
+      state.supplyBoxes = [];
+      state.bushes = [];
+      state.mapProps = [];
+      state.gameTime = 0;
+      state.kills = 0;
+      state.score = 0;
+      state.spawnTimer = 0;
+      state.eliteTimer = 0;
+      state.bossTimer = 0;
+      state.boxTimer = 0;
+      state.screenFlash = 0;
+      rewardQueue = [];
+
+      generateStageMapProps();
+      generateBushes();
+
+      for (let i = 0; i < 9; i++) {
+        spawnZombie('normal', 380 + i * 34);
+      }
+      // 시작 시 보급 상자는 1개만 배치
+      spawnSupplyBox(260);
+
+      updateSkillButtonUI();
+      startScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+      clearScreen.classList.add('hidden');
+      menuModal.classList.add('hidden');
+      levelUpModal.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+
+      resizeCanvas();
+      gameRunning = true;
+      isPaused = false;
+      lastTime = performance.now();
+      if (animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(gameLoop);
+
+      showToast(`🔥 STAGE ${currentStage}: ${sData.name} 시작! 🌾 노란 부쉬에 숨으면 은신 & 회복!`);
+    }
+
+    function checkStageClear() {
+      const sData = STAGE_DATA[currentStage];
+      if (!sData || !gameRunning) return;
+      if (state.kills >= sData.targetKills && state.score >= sData.targetScore) {
+        gameRunning = false;
+        if (currentStage < 5 && unlockedStage <= currentStage) {
+          unlockedStage = currentStage + 1;
+          localStorage.setItem('gunout_unlocked_stage', String(unlockedStage));
+        }
+        document.getElementById('clearTitle').textContent = `STAGE ${currentStage} CLEAR!`;
+        document.getElementById('clearScoreVal').textContent = state.score.toLocaleString();
+        document.getElementById('clearKillVal').textContent = `${state.kills} KILLS`;
+
+        const nextBtn = document.getElementById('nextStageBtn');
+        if (currentStage < 5) {
+          nextBtn.textContent = `STAGE ${currentStage + 1} 플레이 ▶`;
+          nextBtn.classList.remove('hidden');
+        } else {
+          nextBtn.classList.add('hidden');
+        }
+        clearScreen.classList.remove('hidden');
+      }
+    }
+
+    function resizeCanvas() {
+      canvas.width = Math.max(1, window.innerWidth || 360);
+      canvas.height = Math.max(1, window.innerHeight || 640);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function dropCoinAt(x, y, type) {
+      if (!isFiniteNum(x) || !isFiniteNum(y)) return;
+      const dropAng = Math.random() * Math.PI * 2;
+      const dropDist = type === 'normal' ? 4 : 14;
+      state.coins.push({
+        x: x + Math.cos(dropAng) * dropDist,
+        y: y + Math.sin(dropAng) * dropDist,
+        vx: Math.cos(dropAng) * 55,
+        vy: Math.sin(dropAng) * 55,
+        spin: Math.random() * Math.PI * 2
+      });
+    }
+
+    function damageZombie(z, amount) {
+      if (!z || z.dead || !isFiniteNum(amount)) return;
+      z.hp -= amount;
+      z.hitFlash = 0.08;
+      if (z.hp <= 0) {
+        killZombie(z);
+      }
+    }
+
+    function killZombie(z) {
+      if (!z || z.dead) return;
+      z.dead = true;
+      const zX = z.x;
+      const zY = z.y;
+      const zType = z.type;
+
+      const idx = state.zombies.indexOf(z);
+      if (idx !== -1) state.zombies.splice(idx, 1);
+
+      state.kills++;
+      state.score += (zType === 'boss' ? 500 : (zType === 'elite' ? 150 : 25)) * currentStage;
+
+      dropCoinAt(zX, zY, zType);
+
+      if (zType === 'elite') {
+        enqueueReward(2, '정예 격파! 2연속 보상 상자');
+      } else if (zType === 'boss') {
+        enqueueReward(4, '보스 격파! 4연속 황금 상자');
+      }
+    }
+
+    function spawnLightningBolt(tx, ty, damage, radius = 55) {
+      if (!isFiniteNum(tx) || !isFiniteNum(ty)) return;
+      state.vfx.push({ type: 'lightning', x: tx, y: ty, life: 0.28, maxLife: 0.28 });
+      for (let i = state.zombies.length - 1; i >= 0; i--) {
+        const z = state.zombies[i];
+        if (z && !z.dead && Math.hypot(z.x - tx, z.y - ty) <= z.radius + radius) {
+          damageZombie(z, damage);
+        }
+      }
+    }
+
+    function firePiercingBeam(ox, oy, angle, length, width, damage, color = '#38bdf8', life = 0.25) {
+      if (!isFiniteNum(ox) || !isFiniteNum(oy) || !isFiniteNum(angle)) return;
+      const ex = ox + Math.cos(angle) * length;
+      const ey = oy + Math.sin(angle) * length;
+      state.vfx.push({ type: 'beam', x1: ox, y1: oy, x2: ex, y2: ey, width, color, life, maxLife: life });
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (let i = state.zombies.length - 1; i >= 0; i--) {
+        const z = state.zombies[i];
+        if (!z || z.dead) continue;
+        const dx = z.x - ox, dy = z.y - oy;
+        const along = dx * cos + dy * sin;
+        const perp = Math.abs(-dx * sin + dy * cos);
+        if (along >= -z.radius && along <= length + z.radius && perp <= width / 2 + z.radius) {
+          damageZombie(z, damage);
+        }
+      }
+    }
+
+    function triggerActiveSkill() {
+      if (!gameRunning || isPaused) return;
+      const p = state.player;
+      if (p.inBush) {
+        showToast('🌾 부쉬 은신 중에는 공격 및 스킬을 사용할 수 없습니다!');
+        return;
+      }
+      if (p.skillCooldown > 0) {
+        showToast(`스킬 대기 중 (${(p.skillCooldown / 60).toFixed(1)}초)`);
+        return;
+      }
+      const mainW = p.starterWeapon || Object.keys(p.weapons)[0] || 'gun';
+      const wInfo = WEAPON_DATA[mainW];
+      const sLvl = p.skillLevel || 1;
+
+      const timePenalty = Math.floor(state.gameTime * 1.8);
+      const baseCd = mainW === 'gum' ? 1100 : (mainW === 'freeze' ? 620 : 480);
+      p.skillCooldown = Math.max(baseCd, (baseCd + timePenalty) - (sLvl - 1) * 45);
+
+      showSkillBanner(`${wInfo.icon} ${wInfo.skillName}!`);
+      state.screenFlash = 0.25;
+      state.flashColor = 'rgba(217, 70, 239, 0.28)';
+
+      if (mainW === 'gun') {
+        const count = 36 + sLvl * 8;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2;
+          state.bullets.push({ kind: 'bullet', x: p.x, y: p.y, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, damage: 135 + sLvl * 42, radius: 7, life: 1.5, color: '#fde047' });
+        }
+      } else if (mainW === 'bat') {
+        const waveRadius = 460 + sLvl * 55;
+        const knockbackDist = 85;
+        state.vfx.push({ type: 'shockwave', x: p.x, y: p.y, radius: 24, maxRadius: waveRadius, color: '#f0abfc', life: 0.48, maxLife: 0.48 });
+        for (let i = state.zombies.length - 1; i >= 0; i--) {
+          const z = state.zombies[i];
+          if (!z || z.dead) continue;
+          if (Math.hypot(z.x - p.x, z.y - p.y) <= waveRadius + z.radius) {
+            const ang = Math.atan2(z.y - p.y, z.x - p.x);
+            z.x += Math.cos(ang) * knockbackDist;
+            z.y += Math.sin(ang) * knockbackDist;
+            damageZombie(z, 360 + sLvl * 110);
+          }
+        }
+      } else if (mainW === 'gum') {
+        state.flashColor = 'rgba(244, 114, 182, 0.35)';
+        const count = 7 + sLvl;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + 0.25;
+          state.bullets.push({
+            kind: 'gum',
+            x: p.x, y: p.y,
+            vx: Math.cos(ang) * 500, vy: Math.sin(ang) * 500,
+            damage: 180 + sLvl * 40,
+            radius: 28 + sLvl * 2,
+            life: 4.5,
+            bounces: 9,
+            color: '#f472b6'
+          });
+        }
+      } else if (mainW === 'molotov') {
+        const rings = 6 + sLvl;
+        state.fireZones.push({ x: p.x, y: p.y, radius: 130, damage: 4.2 + sLvl, duration: 360 });
+        for (let i = 0; i < rings; i++) {
+          const ang = (i / rings) * Math.PI * 2;
+          state.fireZones.push({
+            x: p.x + Math.cos(ang) * 150,
+            y: p.y + Math.sin(ang) * 150,
+            radius: 115 + sLvl * 10,
+            damage: 4.2 + sLvl,
+            duration: 360
+          });
+        }
+      } else if (mainW === 'lightning') {
+        state.flashColor = 'rgba(250, 204, 21, 0.32)';
+        const targets = [...state.zombies];
+        if (targets.length === 0) {
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            spawnLightningBolt(p.x + Math.cos(ang) * 180, p.y + Math.sin(ang) * 180, 200 + sLvl * 55, 75);
+          }
+        } else {
+          targets.forEach(z => spawnLightningBolt(z.x, z.y, 200 + sLvl * 55, 70));
+        }
+      } else if (mainW === 'laser') {
+        state.flashColor = 'rgba(34, 211, 238, 0.3)';
+        for (let i = 0; i < 4; i++) {
+          firePiercingBeam(p.x, p.y, p.lastAimAngle + (i * Math.PI / 2), 950, 46 + sLvl * 8, 250 + sLvl * 70, '#22d3ee', 0.45);
+        }
+      } else if (mainW === 'sniper') {
+        state.flashColor = 'rgba(56, 189, 248, 0.3)';
+        const rays = 8 + sLvl * 2;
+        for (let i = 0; i < rays; i++) {
+          const ang = (i / rays) * Math.PI * 2;
+          firePiercingBeam(p.x, p.y, ang, 1100, 22, 310 + sLvl * 75, '#7dd3fc', 0.38);
+        }
+      } else if (mainW === 'freeze') {
+        // 냉동 EX 스킬 초반 밸런스 하향 조정
+        state.flashColor = 'rgba(125, 211, 252, 0.28)';
+        const blastR = 340 + sLvl * 28;
+        state.vfx.push({ type: 'shockwave', x: p.x, y: p.y, radius: 22, maxRadius: blastR, color: '#7dd3fc', life: 0.45, maxLife: 0.45 });
+        for (let i = state.zombies.length - 1; i >= 0; i--) {
+          const z = state.zombies[i];
+          if (z && !z.dead && Math.hypot(z.x - p.x, z.y - p.y) <= blastR + z.radius) {
+            z.freezeTimer = 2.4 + sLvl * 0.35;
+            damageZombie(z, 115 + sLvl * 45);
+          }
+        }
+      } else if (mainW === 'missile') {
+        const count = 12 + sLvl * 3;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2;
+          state.bullets.push({
+            kind: 'missile',
+            x: p.x, y: p.y,
+            vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320,
+            speed: 480,
+            damage: 130 + sLvl * 32,
+            blastRadius: 95,
+            radius: 10,
+            life: 3.0,
+            color: '#fb923c'
+          });
+        }
+      }
+    }
+
+    function enqueueReward(count, title) {
+      for (let i = 0; i < count; i++) {
+        rewardQueue.push(count > 1 ? `${title} (${count - i}회 남음)` : title);
+      }
+      if (!isPaused && levelUpModal.classList.contains('hidden')) {
+        processNextReward();
+      }
+    }
+
+    function processNextReward() {
+      if (!gameRunning || rewardQueue.length === 0) {
+        levelUpModal.classList.add('hidden');
+        isPaused = false;
+        lastTime = performance.now();
+        return;
+      }
+      const title = rewardQueue.shift();
+      isPaused = true;
+      document.getElementById('modalTitle').textContent = title;
+      const container = document.getElementById('levelUpCards');
+      container.innerHTML = '';
+
+      const allKeys = Object.keys(WEAPON_DATA);
+      const options = allKeys.map(k => ({ type: 'weapon', key: k }));
+      options.push({ type: 'skillUpgrade', key: 'ex_skill' });
+      const chosen = [...options].sort(() => Math.random() - 0.5).slice(0, 3);
+
+      chosen.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left rounded-2xl p-3.5 bg-[#1a0b36] hover:bg-[#281252] border border-purple-400/45 cursor-pointer flex items-center gap-3 transition-colors';
+        if (opt.type === 'skillUpgrade') {
+          const curS = state.player.skillLevel || 1;
+          const mainW = WEAPON_DATA[state.player.starterWeapon];
+          btn.innerHTML = `<div class="text-3xl">🌟</div><div class="flex-1"><div class="font-bold text-sm text-amber-300">EX 스킬 강화: ${mainW.skillName} (Lv.${curS + 1})</div><div class="text-[11px] text-purple-200/80 mt-0.5">피해량 및 범위 증가</div></div>`;
+          btn.addEventListener('click', () => {
+            state.player.skillLevel++;
+            showToast(`🌟 ${mainW.skillName} 강화 완료!`);
+            processNextReward();
+          });
+        } else {
+          const wk = opt.key;
+          const wInfo = WEAPON_DATA[wk];
+          const curLvl = state.player.weapons[wk] || 0;
+          const badgeText = curLvl === 0 ? 'NEW 무기 해금!' : `Lv.${curLvl + 1} 강화`;
+          btn.innerHTML = `<div class="text-3xl">${wInfo.icon}</div><div class="flex-1"><div class="font-bold text-sm text-white">${wInfo.name} <span class="text-fuchsia-300 text-xs">(${badgeText})</span></div><div class="text-[11px] text-purple-200/80 mt-0.5">${wInfo.desc}</div></div>`;
+          btn.addEventListener('click', () => {
+            state.player.weapons[wk] = (state.player.weapons[wk] || 0) + 1;
+            showToast(`${wInfo.icon} ${wInfo.name} ${badgeText}`);
+            processNextReward();
+          });
+        }
+        container.appendChild(btn);
+      });
+      levelUpModal.classList.remove('hidden');
+    }
+
+    function getNearestZombie(x, y) {
+      if (state.zombies.length === 0) return null;
+      let best = null, bestDist = Infinity;
+      for (let i = 0; i < state.zombies.length; i++) {
+        const z = state.zombies[i];
+        if (!z || z.dead) continue;
+        const d = Math.hypot(z.x - x, z.y - y);
+        if (d < bestDist) { bestDist = d; best = z; }
+      }
+      return best;
+    }
+
+    function update(dt) {
+      const p = state.player;
+      const sData = STAGE_DATA[currentStage] || STAGE_DATA[1];
+      if (!p || !isFiniteNum(dt) || dt <= 0) return;
+
+      state.gameTime += dt;
+      if (p.skillCooldown > 0) p.skillCooldown = Math.max(0, p.skillCooldown - dt * 60);
+      if (state.screenFlash > 0) state.screenFlash = Math.max(0, state.screenFlash - dt);
+
+      let mx = 0, my = 0;
+      if (state.keys['KeyW'] || state.keys['ArrowUp']) my -= 1;
+      if (state.keys['KeyS'] || state.keys['ArrowDown']) my += 1;
+      if (state.keys['KeyA'] || state.keys['ArrowLeft']) mx -= 1;
+      if (state.keys['KeyD'] || state.keys['ArrowRight']) mx += 1;
+      if (state.joystick.active) { mx = state.joystick.dx; my = state.joystick.dy; }
+
+      const len = Math.hypot(mx, my);
+      if (len > 0.05) {
+        p.x += (mx / len) * p.speed * 60 * dt;
+        p.y += (my / len) * p.speed * 60 * dt;
+        p.lastAimAngle = Math.atan2(my / len, mx / len);
+        p.walkCycle += dt * 14;
+        p.isMoving = true;
+      } else {
+        p.isMoving = false;
+      }
+
+      let insideAnyBush = false;
+      for (let i = 0; i < state.bushes.length; i++) {
+        const b = state.bushes[i];
+        b.sway += dt * 2.5;
+        if (isPlayerInsideBush(p, b)) {
+          insideAnyBush = true;
+        }
+      }
+      if (insideAnyBush && !p.inBush) {
+        showToast('🌾 부쉬 은신! 적 인식 해제 & 체력 회복 중 (공격 중지)');
+      }
+      p.inBush = insideAnyBush;
+
+      if (p.inBush && p.hp < p.maxHp) {
+        p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * 0.14) * dt);
+        p.healTickTimer += dt;
+        if (p.healTickTimer >= 0.45) {
+          p.healTickTimer = 0;
+          state.vfx.push({
+            type: 'healPlus',
+            x: p.x + (Math.random() - 0.5) * 26,
+            y: p.y - 26,
+            life: 0.65,
+            maxLife: 0.65
+          });
+        }
+      }
+
+      if (!p.inBush) {
+        Object.keys(p.weapons).forEach(wk => {
+          p.shootTimers[wk] = (p.shootTimers[wk] || 0) + dt;
+          const lvl = p.weapons[wk];
+
+          if (wk === 'bat') {
+            p.batAngle += (7.5 + lvl * 1.1) * dt;
+            const batCount = Math.min(6, 1 + lvl);
+            const batOrbit = 95 + lvl * 8;
+            const hitRadius = 38 + lvl * 4;
+            const batKnockbackSpeed = 65;
+            for (let i = 0; i < batCount; i++) {
+              const ang = p.batAngle + (i * (Math.PI * 2 / batCount));
+              const bx = p.x + Math.cos(ang) * batOrbit, by = p.y + Math.sin(ang) * batOrbit;
+              for (let j = state.zombies.length - 1; j >= 0; j--) {
+                const z = state.zombies[j];
+                if (!z || z.dead) continue;
+                if (Math.hypot(z.x - bx, z.y - by) < z.radius + hitRadius) {
+                  const pushAng = Math.atan2(z.y - p.y, z.x - p.x);
+                  z.x += Math.cos(pushAng) * batKnockbackSpeed * dt;
+                  z.y += Math.sin(pushAng) * batKnockbackSpeed * dt;
+                  damageZombie(z, (380 + lvl * 140) * dt);
+                }
+              }
+            }
+          } else if (wk === 'gun') {
+            const cd = Math.max(0.09, 0.24 - lvl * 0.024);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const target = getNearestZombie(p.x, p.y);
+              const baseAng = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.lastAimAngle;
+              if (target) p.lastAimAngle = baseAng;
+              const shots = 1 + Math.floor(lvl / 2);
+              for (let s = 0; s < shots; s++) {
+                const spread = (s - (shots - 1) / 2) * 0.12;
+                const ang = baseAng + spread;
+                state.bullets.push({ kind: 'bullet', x: p.x, y: p.y, vx: Math.cos(ang) * 700, vy: Math.sin(ang) * 700, damage: 78 + lvl * 24, radius: 6, life: 1.35, color: '#fde047' });
+              }
+            }
+          } else if (wk === 'gum') {
+            const cd = Math.max(0.68, 1.3 - lvl * 0.09);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const target = getNearestZombie(p.x, p.y);
+              const baseAng = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.lastAimAngle;
+              const count = 1 + Math.floor((lvl - 1) / 2);
+              for (let g = 0; g < count; g++) {
+                const spread = (g - (count - 1) / 2) * 0.35;
+                const ang = baseAng + spread;
+                state.bullets.push({
+                  kind: 'gum',
+                  x: p.x, y: p.y,
+                  vx: Math.cos(ang) * 430, vy: Math.sin(ang) * 430,
+                  damage: 70 + lvl * 22,
+                  radius: 17 + lvl * 2,
+                  life: 4.2,
+                  bounces: 7 + lvl,
+                  color: '#f472b6'
+                });
+              }
+            }
+          } else if (wk === 'molotov') {
+            const cd = Math.max(0.9, 1.75 - lvl * 0.13);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const target = getNearestZombie(p.x, p.y);
+              const fx = target ? target.x : p.x + Math.cos(p.lastAimAngle) * 150;
+              const fy = target ? target.y : p.y + Math.sin(p.lastAimAngle) * 150;
+              state.fireZones.push({ x: fx, y: fy, radius: 75 + lvl * 13, damage: 2.3 + lvl * 0.75, duration: 240 });
+            }
+          } else if (wk === 'lightning') {
+            const cd = Math.max(0.5, 0.95 - lvl * 0.075);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const strikes = Math.min(4, 1 + Math.floor(lvl / 2));
+              const sorted = [...state.zombies].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+              if (sorted.length > 0) {
+                for (let i = 0; i < Math.min(strikes, sorted.length); i++) spawnLightningBolt(sorted[i].x, sorted[i].y, 75 + lvl * 28, 60);
+              } else {
+                spawnLightningBolt(p.x + Math.cos(p.lastAimAngle) * 160, p.y + Math.sin(p.lastAimAngle) * 160, 75 + lvl * 28, 60);
+              }
+            }
+          } else if (wk === 'laser') {
+            const cd = Math.max(0.5, 0.95 - lvl * 0.075);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const target = getNearestZombie(p.x, p.y);
+              const ang = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.lastAimAngle;
+              firePiercingBeam(p.x, p.y, ang, 560 + lvl * 45, 24 + lvl * 4, 85 + lvl * 30, '#22d3ee', 0.24);
+            }
+          } else if (wk === 'sniper') {
+            const cd = Math.max(0.55, 1.15 - lvl * 0.09);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const target = getNearestZombie(p.x, p.y);
+              const ang = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.lastAimAngle;
+              firePiercingBeam(p.x, p.y, ang, 800 + lvl * 60, 12 + lvl * 2, 115 + lvl * 44, '#38bdf8', 0.18);
+            }
+          } else if (wk === 'freeze') {
+            // 냉동 확산탄 초반 밸런스 조절 (긴 쿨타임, 좁은 초반 범위, 낮은 초반 피해·빙결)
+            const cd = Math.max(1.15, 2.15 - lvl * 0.12);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const frostR = 145 + lvl * 22;
+              state.vfx.push({ type: 'shockwave', x: p.x, y: p.y, radius: 16, maxRadius: frostR, color: '#7dd3fc', life: 0.35, maxLife: 0.35 });
+              for (let i = state.zombies.length - 1; i >= 0; i--) {
+                const z = state.zombies[i];
+                if (z && !z.dead && Math.hypot(z.x - p.x, z.y - p.y) <= frostR + z.radius) {
+                  z.freezeTimer = 1.3 + lvl * 0.22;
+                  damageZombie(z, 34 + lvl * 22);
+                }
+              }
+            }
+          } else if (wk === 'missile') {
+            const cd = Math.max(0.55, 1.15 - lvl * 0.09);
+            if (p.shootTimers[wk] >= cd) {
+              p.shootTimers[wk] = 0;
+              const count = Math.min(3, 1 + Math.floor(lvl / 2));
+              for (let m = 0; m < count; m++) {
+                const ang = p.lastAimAngle + (m - (count - 1) / 2) * 0.4;
+                state.bullets.push({
+                  kind: 'missile',
+                  x: p.x, y: p.y,
+                  vx: Math.cos(ang) * 360, vy: Math.sin(ang) * 360,
+                  speed: 440 + lvl * 20,
+                  damage: 85 + lvl * 28,
+                  blastRadius: 75 + lvl * 8,
+                  radius: 8,
+                  life: 2.6,
+                  color: '#fb923c'
+                });
+              }
+            }
+          }
+        });
+      }
+
+      for (let i = state.fireZones.length - 1; i >= 0; i--) {
+        const f = state.fireZones[i];
+        f.duration -= dt * 60;
+        if (f.duration <= 0) { state.fireZones.splice(i, 1); continue; }
+        for (let j = state.zombies.length - 1; j >= 0; j--) {
+          const z = state.zombies[j];
+          if (z && !z.dead && Math.hypot(z.x - f.x, z.y - f.y) < f.radius + z.radius) {
+            damageZombie(z, f.damage);
+          }
+        }
+      }
+
+      for (let i = state.vfx.length - 1; i >= 0; i--) {
+        const v = state.vfx[i];
+        v.life -= dt;
+        if (v.type === 'shockwave') {
+          const prog = 1 - Math.max(0, v.life / Math.max(0.0001, v.maxLife));
+          v.radius = 20 + (v.maxRadius - 20) * prog;
+        } else if (v.type === 'healPlus') {
+          v.y -= 28 * dt;
+        }
+        if (v.life <= 0) state.vfx.splice(i, 1);
+      }
+
+      const lateRamp = Math.pow(state.gameTime / 55, 1.55);
+      const timeSpawnFactor = 1 + state.gameTime * 0.0045 + lateRamp * 0.35 + (p.level - 1) * 0.12;
+      let effectiveSpawnInterval = sData.spawnInterval / Math.max(0.1, timeSpawnFactor);
+      effectiveSpawnInterval = Math.max(0.065, effectiveSpawnInterval);
+
+      state.spawnTimer += dt;
+      if (state.spawnTimer >= effectiveSpawnInterval && state.zombies.length < 300) {
+        spawnZombie('normal');
+        if (state.gameTime >= 75) spawnZombie('normal');
+        if (state.gameTime >= 150) spawnZombie('normal');
+        if (state.gameTime >= 240) spawnZombie('normal');
+        state.spawnTimer = 0;
+      }
+
+      const eliteInterval = Math.max(14, (46 - currentStage * 3) - state.gameTime * 0.09);
+      state.eliteTimer += dt;
+      if (state.eliteTimer >= eliteInterval) {
+        spawnZombie('elite');
+        if (state.gameTime >= 160) spawnZombie('elite');
+        state.eliteTimer = 0;
+        showToast('⚠️ 정예 좀비 출현!');
+      }
+
+      const bossInterval = Math.max(35, (95 - currentStage * 6) - state.gameTime * 0.14);
+      state.bossTimer += dt;
+      if (state.bossTimer >= bossInterval) {
+        spawnZombie('boss');
+        state.bossTimer = 0;
+        showToast('👑 군단 보스 출현!');
+      }
+
+      // 보급 상자 스폰 주기 하향 조정 (9.5초마다, 필드 최대 4개)
+      state.boxTimer += dt;
+      if (state.boxTimer >= 9.5 && state.supplyBoxes.length < 4) {
+        spawnSupplyBox();
+        state.boxTimer = 0;
+      }
+
+      for (let i = state.zombies.length - 1; i >= 0; i--) {
+        const z = state.zombies[i];
+        if (!z || z.dead) continue;
+        if (z.hp <= 0) { killZombie(z); continue; }
+        if (z.freezeTimer > 0) z.freezeTimer = Math.max(0, z.freezeTimer - dt);
+        if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
+        z.walkPhase += dt * (z.type === 'boss' ? 6 : 11);
+
+        // 빙결 감속 비율 완화 (0.42 -> 0.55)
+        const speedMult = z.freezeTimer > 0 ? 0.55 : 1.0;
+        const lateSpeedBonus = Math.min(0.85, state.gameTime * 0.0018 + Math.pow(state.gameTime / 90, 1.35) * 0.12);
+        const curSpeed = z.speed * (1 + lateSpeedBonus);
+
+        let ang;
+        let moveFactor = 1.0;
+
+        if (p.inBush) {
+          z.wanderTimer = (z.wanderTimer || 0) - dt;
+          if (z.wanderTimer <= 0 || z.wanderAngle === undefined) {
+            z.wanderAngle = Math.random() * Math.PI * 2;
+            z.wanderTimer = 1.2 + Math.random() * 1.8;
+          }
+          ang = z.wanderAngle;
+          moveFactor = 0.45;
+        } else {
+          ang = Math.atan2(p.y - z.y, p.x - z.x);
+          z.wanderTimer = 0;
+        }
+
+        z.facing = ang;
+        z.x += Math.cos(ang) * curSpeed * speedMult * moveFactor * 60 * dt;
+        z.y += Math.sin(ang) * curSpeed * speedMult * moveFactor * 60 * dt;
+
+        if (Math.hypot(z.x - p.x, z.y - p.y) > 1500) {
+          const type = z.type;
+          state.zombies.splice(i, 1);
+          spawnZombie(type);
+          continue;
+        }
+
+        if (!p.inBush && Math.hypot(z.x - p.x, z.y - p.y) < p.radius + z.radius) {
+          const lateDpsBonus = 1 + state.gameTime * 0.008 + Math.pow(state.gameTime / 75, 1.45) * 0.35;
+          p.hp -= z.dps * sData.dpsMult * lateDpsBonus * dt;
+          if (p.hp <= 0) {
+            gameRunning = false;
+            document.getElementById('overStatsText').textContent = `STAGE ${currentStage}에서 쓰러졌습니다. (점수: ${state.score.toLocaleString()}점)`;
+            endScreen.classList.remove('hidden');
+          }
+        }
+      }
+
+      const halfW = (canvas.width / 2) / ZOOM_SCALE;
+      const halfH = (canvas.height / 2) / ZOOM_SCALE;
+
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+
+        if (b.kind === 'missile') {
+          const target = getNearestZombie(b.x, b.y);
+          if (target) {
+            const desired = Math.atan2(target.y - b.y, target.x - b.x);
+            b.vx = Math.cos(desired) * b.speed;
+            b.vy = Math.sin(desired) * b.speed;
+          }
+        }
+
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+
+        if (b.kind === 'gum') {
+          if (b.x - p.x < -halfW + b.radius) { b.x = p.x - halfW + b.radius; b.vx = Math.abs(b.vx); b.bounces--; }
+          else if (b.x - p.x > halfW - b.radius) { b.x = p.x + halfW - b.radius; b.vx = -Math.abs(b.vx); b.bounces--; }
+          if (b.y - p.y < -halfH + b.radius) { b.y = p.y - halfH + b.radius; b.vy = Math.abs(b.vy); b.bounces--; }
+          else if (b.y - p.y > halfH - b.radius) { b.y = p.y + halfH - b.radius; b.vy = -Math.abs(b.vy); b.bounces--; }
+          if (b.bounces < 0) b.life = 0;
+        }
+
+        if (b.life <= 0) { state.bullets.splice(i, 1); continue; }
+
+        for (let j = state.zombies.length - 1; j >= 0; j--) {
+          const z = state.zombies[j];
+          if (!z || z.dead) continue;
+          if (Math.hypot(z.x - b.x, z.y - b.y) < z.radius + b.radius) {
+            if (b.kind === 'missile') {
+              state.vfx.push({ type: 'shockwave', x: b.x, y: b.y, radius: 10, maxRadius: b.blastRadius, color: '#fb923c', life: 0.25, maxLife: 0.25 });
+              for (let k = state.zombies.length - 1; k >= 0; k--) {
+                const oz = state.zombies[k];
+                if (oz && !oz.dead && Math.hypot(oz.x - b.x, oz.y - b.y) <= b.blastRadius + oz.radius) {
+                  damageZombie(oz, b.damage);
+                }
+              }
+              state.bullets.splice(i, 1);
+            } else if (b.kind === 'gum') {
+              damageZombie(z, b.damage * dt * 12);
+            } else {
+              damageZombie(z, b.damage);
+              state.bullets.splice(i, 1);
+            }
+
+            if (b.kind !== 'gum') break;
+          }
+        }
+      }
+
+      for (let i = state.supplyBoxes.length - 1; i >= 0; i--) {
+        const box = state.supplyBoxes[i];
+        box.bobPhase = (box.bobPhase || 0) + dt * 4.5;
+        if (Math.hypot(box.x - p.x, box.y - p.y) < p.radius + box.radius) {
+          state.supplyBoxes.splice(i, 1);
+          const types = ['bomb', 'magnet', 'heal'];
+          const chosen = types[Math.floor(Math.random() * types.length)];
+          if (chosen === 'bomb') {
+            state.screenFlash = 0.3;
+            state.flashColor = 'rgba(251, 146, 60, 0.35)';
+            for (let k = state.zombies.length - 1; k >= 0; k--) {
+              damageZombie(state.zombies[k], 9999);
+            }
+            showToast('💣 폭탄 발동! 화면 내 적 소탕!');
+          } else if (chosen === 'magnet') {
+            state.coins.forEach(c => { c.x = p.x; c.y = p.y; });
+            showToast('🧲 자석 발동! 코인 흡수!');
+          } else {
+            p.hp = p.maxHp;
+            showToast('🏥 구급상자! 체력 100% 회복!');
+          }
+        }
+      }
+
+      for (let i = state.coins.length - 1; i >= 0; i--) {
+        const c = state.coins[i];
+        c.spin = (c.spin || 0) + dt * 7;
+        if (c.vx || c.vy) {
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.vx *= 0.88;
+          c.vy *= 0.88;
+        }
+        const dist = Math.hypot(c.x - p.x, c.y - p.y);
+        if (dist < 230) {
+          c.x += (p.x - c.x) * 14 * dt;
+          c.y += (p.y - c.y) * 14 * dt;
+        }
+        if (dist < p.radius + 14) {
+          state.coins.splice(i, 1);
+          p.coins++;
+          state.score += 15 * currentStage;
+          if (p.coins >= p.coinTarget) {
+            p.coins = 0;
+            p.level++;
+            p.coinTarget = Math.round(p.coinTarget * 1.42 + p.level * 2);
+            enqueueReward(1, `LEVEL UP! (LV.${p.level})`);
+          }
+        }
+      }
+
+      updateHUD();
+      checkStageClear();
+    }
+
+    function spawnZombie(type = 'normal', customDist = null) {
+      const p = state.player;
+      const sData = STAGE_DATA[currentStage] || STAGE_DATA[1];
+      const ang = Math.random() * Math.PI * 2;
+      const dist = customDist !== null ? customDist : (540 + Math.random() * 250);
+      const zx = p.x + Math.cos(ang) * dist, zy = p.y + Math.sin(ang) * dist;
+
+      const lateHpCurve = 1 + state.gameTime * 0.015 + Math.pow(state.gameTime / 65, 1.65) * 0.45;
+
+      if (type === 'boss') {
+        const maxHp = Math.round(1500 * sData.hpMult * lateHpCurve);
+        state.zombies.push({ x: zx, y: zy, type: 'boss', radius: 38, speed: 1.15 * sData.speedMult, hp: maxHp, maxHp, dps: 34, freezeTimer: 0, hitFlash: 0, walkPhase: Math.random() * 6, facing: 0, dead: false });
+      } else if (type === 'elite') {
+        const maxHp = Math.round(390 * sData.hpMult * lateHpCurve);
+        state.zombies.push({ x: zx, y: zy, type: 'elite', radius: 25, speed: 1.34 * sData.speedMult, hp: maxHp, maxHp, dps: 22, freezeTimer: 0, hitFlash: 0, walkPhase: Math.random() * 6, facing: 0, dead: false });
+      } else {
+        const maxHp = Math.round(72 * sData.hpMult * lateHpCurve);
+        state.zombies.push({ x: zx, y: zy, type: 'normal', radius: 15, speed: 1.44 * sData.speedMult, hp: maxHp, maxHp, dps: 13, freezeTimer: 0, hitFlash: 0, walkPhase: Math.random() * 6, facing: 0, dead: false });
+      }
+    }
+
+    function spawnSupplyBox(customDist = null) {
+      const p = state.player;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = customDist !== null ? customDist : (280 + Math.random() * 260);
+      state.supplyBoxes.push({ x: p.x + Math.cos(ang) * dist, y: p.y + Math.sin(ang) * dist, radius: 18, bobPhase: Math.random() * 6 });
+    }
+
+    function updateHUD() {
+      const p = state.player;
+      const sData = STAGE_DATA[currentStage] || STAGE_DATA[1];
+      document.getElementById('hudStageText').textContent = `STAGE ${currentStage} · ${sData.name}`;
+      document.getElementById('hudScoreText').textContent = `SCORE: ${state.score.toLocaleString()}/${sData.targetScore.toLocaleString()}`;
+      document.getElementById('hudGoalFill').style.width = `${Math.min(100, ((state.kills / sData.targetKills + state.score / sData.targetScore) / 2) * 100)}%`;
+      document.getElementById('hudHpText').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+      document.getElementById('hudHpFill').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+      document.getElementById('hudLvText').textContent = `LV.${p.level} · COIN ${p.coins}/${p.coinTarget}`;
+      document.getElementById('hudExpFill').style.width = `${Math.min(100, (p.coins / p.coinTarget) * 100)}%`;
+      document.getElementById('hudKillText').textContent = `KILLS: ${state.kills}/${sData.targetKills}`;
+
+      const stealthBadge = document.getElementById('hudStealthBadge');
+      if (p.inBush) {
+        stealthBadge.classList.remove('hidden');
+      } else {
+        stealthBadge.classList.add('hidden');
+      }
+
+      const st = document.getElementById('skillStatusText');
+      if (p.inBush) {
+        st.textContent = '은신중';
+        st.className = 'font-mono-num text-[10px] font-extrabold text-amber-300 mt-0.5';
+      } else if (p.skillCooldown > 0) {
+        st.textContent = `${(p.skillCooldown / 60).toFixed(1)}s`;
+        st.className = 'font-mono-num text-[10px] font-extrabold text-purple-300 mt-0.5';
+      } else {
+        st.textContent = 'READY';
+        st.className = 'font-mono-num text-[10px] font-extrabold text-amber-300 mt-0.5';
+      }
+    }
+
+    function draw3DCylinder(x, y, radius, height, topColor, sideColor, highlightColor = null, strokeColor = null) {
+      if (!isFiniteNum(x) || !isFiniteNum(y) || !isFiniteNum(radius) || !isFiniteNum(height) || radius <= 0) {
+        return;
+      }
+
+      const grad = safeLinearGradient(x - radius, y, x + radius, y);
+      if (grad) {
+        grad.addColorStop(0, sideColor);
+        grad.addColorStop(0.35, highlightColor || topColor);
+        grad.addColorStop(1, sideColor);
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = topColor;
+      }
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI, false);
+      ctx.lineTo(x - radius, y - height);
+      ctx.arc(x, y - height, radius, Math.PI, 0, true);
+      ctx.closePath();
+      ctx.fill();
+
+      const topGrad = safeRadialGradient(x - radius * 0.25, y - height - radius * 0.25, 1, x, y - height, radius);
+      if (topGrad) {
+        topGrad.addColorStop(0, highlightColor || '#ffffff');
+        topGrad.addColorStop(0.55, topColor);
+        topGrad.addColorStop(1, sideColor);
+        ctx.fillStyle = topGrad;
+      } else {
+        ctx.fillStyle = topColor;
+      }
+
+      ctx.beginPath();
+      ctx.arc(x, y - height, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (strokeColor) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
+
+    // 브롤스타즈 스타일 사각 타일형 노란 부쉬 그리기
+    function drawYellowBush(b, p) {
+      if (!b || !isFiniteNum(b.x) || !isFiniteNum(b.y) || !isFiniteNum(b.w) || !isFiniteNum(b.h)) return;
+      const inside = isPlayerInsideBush(p, b);
+      const left = b.x - b.w * 0.5;
+      const top = b.y - b.h * 0.5;
+      const swayBase = isFiniteNum(b.sway) ? b.sway : 0;
+
+      ctx.save();
+      if (inside) ctx.globalAlpha = 0.52;
+
+      // 1. 사각 부쉬 바닥 그림자
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.roundRect(left - 2, top + 6, b.w + 4, b.h + 4, 8);
+      ctx.fill();
+
+      // 2. 부쉬 베이스 매트 (짙은 황토/오렌지빛 하단)
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(left, top + 2, b.w, b.h, 7);
+      ctx.fill();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.roundRect(left, top - 2, b.w, b.h - 2, 7);
+      ctx.fill();
+
+      // 3. 각 타일마다 뾰족하게 솟은 황금빛 잎사귀 다발 렌더링
+      const ts = b.tileSize;
+      b.blades.forEach(bl => {
+        const bx = left + bl.rx;
+        const by = top + bl.ry;
+        const swayX = Math.sin(swayBase + bl.phase) * 1.8;
+        const s = bl.scale;
+
+        if (renderMode === '3d') {
+          // 잎 다발 아랫그림자
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath();
+          ctx.ellipse(bx, by + 3, ts * 0.44 * s, ts * 0.34 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 왼쪽 잎날
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.moveTo(bx - ts * 0.38 * s, by + 2);
+          ctx.lineTo(bx - ts * 0.26 * s + swayX, by - ts * 0.42 * s);
+          ctx.lineTo(bx - ts * 0.02 * s, by + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          // 오른쪽 잎날
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(bx + ts * 0.02 * s, by + 1);
+          ctx.lineTo(bx + ts * 0.28 * s + swayX, by - ts * 0.40 * s);
+          ctx.lineTo(bx + ts * 0.38 * s, by + 2);
+          ctx.closePath();
+          ctx.fill();
+
+          // 중앙 밝은 황금 잎날
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(bx - ts * 0.20 * s, by + 2);
+          ctx.lineTo(bx + swayX, by - ts * 0.52 * s);
+          ctx.lineTo(bx + ts * 0.20 * s, by + 2);
+          ctx.closePath();
+          ctx.fill();
+
+          // 끝단 하이라이트 포인트
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(bx + swayX, by - ts * 0.32 * s, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // 2D 모드에서도 사각 노란 타일 부쉬 표현
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(bx - ts * 0.42, by - ts * 0.42, ts * 0.84, ts * 0.84);
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(bx - 5, by + 3);
+          ctx.lineTo(bx + swayX, by - 7);
+          ctx.lineTo(bx + 5, by + 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+
+      // 외곽선 마감
+      ctx.strokeStyle = inside ? '#fef9c3' : 'rgba(253, 224, 71, 0.7)';
+      ctx.lineWidth = inside ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(left, top - 2, b.w, b.h, 7);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function draw3DSupplyBox(b) {
+      if (!b || !isFiniteNum(b.x) || !isFiniteNum(b.y)) return;
+      const phase = isFiniteNum(b.bobPhase) ? b.bobPhase : 0;
+      const floatY = Math.sin(phase) * 5;
+      const rot = Math.sin(phase * 0.5) * 0.14;
+
+      if (renderMode === '2d') {
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(b.x - 14, b.y - 14, 28, 28);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x - 14, b.y - 14, 28, 28);
+        ctx.fillStyle = '#451a03';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', b.x, b.y);
+        return;
+      }
+
+      const shadowScale = Math.max(0.5, 1 - (floatY + 5) * 0.025);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y + 12, 18 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(b.x, b.y - 8 - floatY);
+      ctx.rotate(rot);
+
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.moveTo(-16, -4);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(0, 20);
+      ctx.lineTo(-16, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.lineTo(16, -4);
+      ctx.lineTo(16, 12);
+      ctx.lineTo(0, 20);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(16, -4);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(-16, -4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#fef9c3';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(0, 4, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', 0, 4.5);
+
+      ctx.restore();
+    }
+
+    // 플레이어 렌더링 (커스텀 이미지 우선 적용 + 이동/사격 반동 모션)
+    function drawPlayer(p) {
+      if (!p || !isFiniteNum(p.x) || !isFiniteNum(p.y) || !isFiniteNum(p.radius)) return;
+      ctx.save();
+      if (p.inBush) ctx.globalAlpha = 0.58;
+
+      if (isPlayerImgLoaded && playerImg.complete && playerImg.naturalWidth > 0) {
+        ctx.imageSmoothingEnabled = false;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + p.radius * 0.8, p.radius * 1.1, p.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const bob = p.isMoving ? Math.abs(Math.sin(p.walkCycle)) * 4 : 0;
+        const facingLeft = Math.cos(p.lastAimAngle) < 0;
+
+        let recoilX = 0;
+        const shootKeys = ['gun', 'sniper', 'laser', 'missile', 'gum'];
+        for (const k of shootKeys) {
+          if (p.shootTimers[k] !== undefined && p.shootTimers[k] < 0.08) {
+            recoilX = -4;
+            break;
+          }
+        }
+
+        const drawW = p.radius * 3.4;
+        const drawH = drawW * (playerImg.naturalHeight / playerImg.naturalWidth);
+
+        ctx.save();
+        ctx.translate(p.x, p.y - bob);
+        if (facingLeft) ctx.scale(-1, 1);
+
+        ctx.drawImage(playerImg, -drawW / 2 + recoilX, -drawH * 0.78, drawW, drawH);
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      if (renderMode === '2d') {
+        // 2D 귀여운 캐릭터
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = p.inBush ? '#fde047' : '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 얼굴
+        ctx.fillStyle = '#ffedd5';
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(p.lastAimAngle) * 4, p.y + Math.sin(p.lastAimAngle) * 4, p.radius * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 총구 방향
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(p.lastAimAngle) * 23, p.y + Math.sin(p.lastAimAngle) * 23);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      const bob = p.isMoving ? Math.abs(Math.sin(p.walkCycle)) * 3.5 : 0;
+      const legSwing = p.isMoving ? Math.sin(p.walkCycle) * 5.5 : 0;
+      const facingRight = Math.cos(p.lastAimAngle) >= 0;
+      const cos = Math.cos(p.lastAimAngle);
+      const sin = Math.sin(p.lastAimAngle);
+      const perpX = -sin;
+      const perpY = cos;
+
+      // 1. 부드러운 바닥 그림자
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 5, p.radius * 1.15, p.radius * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. 운동화 (흰색 밑창 + 네이비/스카이블루 스니커즈)
+      draw3DCylinder(p.x - 5.5, p.y + legSwing * 0.45, 5.2, 5.5, '#f8fafc', '#cbd5e1', '#ffffff', '#64748b');
+      draw3DCylinder(p.x + 5.5, p.y - legSwing * 0.45, 5.2, 5.5, '#f8fafc', '#cbd5e1', '#ffffff', '#64748b');
+
+      // 3. 백팩 (등 뒤 둥근 배낭)
+      const backX = p.x - cos * 11;
+      const backY = p.y - sin * 6 - bob;
+      draw3DCylinder(backX, backY - 4, 8.5, 13, '#f59e0b', '#b45309', '#fde68a', '#fef3c7');
+
+      // 4. 후드티 몸통 (산뜻한 코발트 블루 + 화이트 후드 끈)
+      draw3DCylinder(p.x, p.y - 4 - bob, p.radius * 0.88, 15, '#3b82f6', '#1d4ed8', '#93c5fd', '#dbeafe');
+
+      // 5. 양손 (둥근 장갑)
+      [-1, 1].forEach(side => {
+        draw3DCylinder(
+          p.x + perpX * (p.radius * 0.85) * side + cos * 3,
+          p.y - 11 - bob + perpY * (p.radius * 0.45) * side,
+          4.8,
+          5,
+          '#ffedd5',
+          '#fdba74',
+          '#fff7ed'
+        );
+      });
+
+      // 6. 머리 (후드 모자 + 따뜻한 피부톤 얼굴)
+      const headY = p.y - 19 - bob;
+      // 후드 외곽
+      draw3DCylinder(p.x, headY, p.radius * 0.90, 15, '#2563eb', '#1e40af', '#60a5fa', '#eff6ff');
+
+      // 앞면 얼굴 영역 (부드러운 살구색)
+      const faceCenterX = p.x + cos * 5.5;
+      const faceCenterY = headY - 7 + sin * 3.5;
+      ctx.fillStyle = '#ffedd5';
+      ctx.beginPath();
+      ctx.ellipse(faceCenterX, faceCenterY, 10.5, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 또렷하고 친근한 눈망울 + 볼터치
+      const eyeSpread = 4.5;
+      const ex1 = faceCenterX + perpX * eyeSpread + cos * 2;
+      const ey1 = faceCenterY + perpY * eyeSpread + sin * 1.5;
+      const ex2 = faceCenterX - perpX * eyeSpread + cos * 2;
+      const ey2 = faceCenterY - perpY * eyeSpread + sin * 1.5;
+
+      // 볼터치
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+      ctx.beginPath();
+      ctx.arc(ex1 + perpX * 2.2, ey1 + 2.2, 2.3, 0, Math.PI * 2);
+      ctx.arc(ex2 - perpX * 2.2, ey2 + 2.2, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 눈동자
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(ex1, ey1, 2.2, 0, Math.PI * 2);
+      ctx.arc(ex2, ey2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 눈 반짝임 하이라이트
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex1 - 0.6, ey1 - 0.7, 0.85, 0, Math.PI * 2);
+      ctx.arc(ex2 - 0.6, ey2 - 0.7, 0.85, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 7. 깔끔한 블래스터 총기
+      ctx.save();
+      ctx.translate(p.x, p.y - 11 - bob);
+      ctx.rotate(p.lastAimAngle);
+      if (!facingRight) ctx.scale(1, -1);
+
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(6, -3.5, 19, 6.5, 2.5);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(8, -4.5, 14, 2.5);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(22, -2.5, 3, 4.5);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 좀비 렌더링 (커스텀 이미지 우선 적용 + 등급/피격/빙결 연출)
+    function drawZombie(z, sData) {
+      if (!z || z.dead || !isFiniteNum(z.x) || !isFiniteNum(z.y) || !isFiniteNum(z.radius)) return;
+      const isFrozen = z.freezeTimer > 0;
+      const isHit = z.hitFlash > 0;
+
+      if (isZombieImgLoaded && zombieImg.complete && zombieImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+
+        const wobble = Math.sin(z.walkPhase) * 3;
+        const facingLeft = Math.cos(z.facing) < 0;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(z.x, z.y + z.radius * 0.75, z.radius * 1.1, z.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const scaleMult = z.type === 'boss' ? 3.8 : (z.type === 'elite' ? 3.5 : 3.3);
+        const drawW = z.radius * scaleMult;
+        const drawH = drawW * (zombieImg.naturalHeight / zombieImg.naturalWidth);
+
+        ctx.save();
+        ctx.translate(z.x, z.y - Math.abs(wobble));
+        if (facingLeft) ctx.scale(-1, 1);
+
+        if (isHit) {
+          ctx.filter = 'brightness(2.5)';
+        } else if (isFrozen) {
+          ctx.filter = 'hue-rotate(150deg) saturate(1.8) brightness(1.2)';
+        } else if (z.type === 'elite') {
+          ctx.filter = 'hue-rotate(-45deg) saturate(1.5)';
+        } else if (z.type === 'boss') {
+          ctx.filter = 'hue-rotate(-95deg) saturate(1.8)';
+        }
+
+        ctx.drawImage(zombieImg, -drawW / 2, -drawH * 0.8, drawW, drawH);
+        ctx.restore();
+
+        if (z.type === 'boss') {
+          const topY = z.y - drawH * 0.85;
+          const barW = 68;
+          const hpRatio = Math.max(0, Math.min(1, z.hp / Math.max(1, z.maxHp || 1)));
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(z.x - barW / 2, topY - 12, barW, 8);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(z.x - barW / 2 + 1, topY - 11, (barW - 2) * hpRatio, 6);
+        }
+
+        ctx.restore();
+        return;
+      }
+
+      if (renderMode === '2d') {
+        ctx.fillStyle = isHit ? '#ffffff' : (isFrozen ? '#38bdf8' : (z.type === 'boss' ? sData.bossColor : (z.type === 'elite' ? sData.eliteColor : sData.zombieColor)));
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        return;
+      }
+
+      const wobble = Math.sin(z.walkPhase) * 2.5;
+      const height = z.type === 'boss' ? 32 : (z.type === 'elite' ? 22 : 16);
+
+      let topCol = z.type === 'boss' ? sData.bossColor : (z.type === 'elite' ? sData.eliteColor : sData.zombieColor);
+      let sideCol = z.type === 'boss' ? sData.bossDark : (z.type === 'elite' ? sData.eliteDark : sData.zombieDark);
+      let hiCol = '#fda4af';
+
+      if (isFrozen) {
+        topCol = '#38bdf8';
+        sideCol = '#0369a1';
+        hiCol = '#e0f2fe';
+      } else if (isHit) {
+        topCol = '#ffffff';
+        sideCol = '#94a3b8';
+        hiCol = '#ffffff';
+      }
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(z.x, z.y + 4, z.radius * 1.15, z.radius * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const cos = Math.cos(z.facing);
+      const sin = Math.sin(z.facing);
+      const perpX = -sin;
+      const perpY = cos;
+      const armReach = z.radius * 0.98;
+      const armSpread = z.radius * 0.68;
+
+      [-1, 1].forEach(side => {
+        const ax = z.x + cos * armReach + perpX * armSpread * side;
+        const ay = z.y + sin * armReach + perpY * armSpread * side - height * 0.45 + wobble * 0.5;
+        draw3DCylinder(ax, ay + 3, z.radius * 0.34, 5, topCol, sideCol, hiCol);
+      });
+
+      draw3DCylinder(
+        z.x,
+        z.y - Math.abs(wobble) * 0.6,
+        z.radius,
+        height,
+        topCol,
+        sideCol,
+        hiCol,
+        z.type === 'boss' ? '#fef08a' : (z.type === 'elite' ? '#fed7aa' : 'rgba(255,255,255,0.45)')
+      );
+
+      const headTopY = z.y - height - Math.abs(wobble) * 0.6;
+      const faceX = z.x + cos * (z.radius * 0.48);
+      const faceY = headTopY + sin * (z.radius * 0.38);
+
+      ctx.fillStyle = isFrozen ? '#e0f2fe' : '#fef08a';
+      const eyeOffset = z.radius * 0.32;
+      ctx.beginPath();
+      ctx.arc(faceX + perpX * eyeOffset, faceY + perpY * eyeOffset, Math.max(2.2, z.radius * 0.15), 0, Math.PI * 2);
+      ctx.arc(faceX - perpX * eyeOffset, faceY - perpY * eyeOffset, Math.max(2.2, z.radius * 0.15), 0, Math.PI * 2);
+      ctx.fill();
+
+      if (z.type === 'elite') {
+        ctx.fillStyle = '#fef08a';
+        [-1, 1].forEach(side => {
+          const sx = z.x + perpX * (z.radius * 0.85) * side;
+          const sy = headTopY + perpY * (z.radius * 0.85) * side;
+          ctx.beginPath();
+          ctx.moveTo(sx - 4.5, sy);
+          ctx.lineTo(sx + 4.5, sy);
+          ctx.lineTo(sx + perpX * 7 * side, sy - 12);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      if (z.type === 'boss') {
+        const crownY = headTopY - z.radius * 0.55;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(z.x - 15, crownY);
+        ctx.lineTo(z.x - 17, crownY - 13);
+        ctx.lineTo(z.x - 6, crownY - 6);
+        ctx.lineTo(z.x, crownY - 16);
+        ctx.lineTo(z.x + 6, crownY - 6);
+        ctx.lineTo(z.x + 17, crownY - 13);
+        ctx.lineTo(z.x + 15, crownY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const barW = 68;
+        const hpRatio = Math.max(0, Math.min(1, z.hp / Math.max(1, z.maxHp || 1)));
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(z.x - barW / 2, crownY - 26, barW, 8);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(z.x - barW / 2 + 1, crownY - 25, (barW - 2) * hpRatio, 6);
+      }
+    }
+
+    function render() {
+      const p = state.player;
+      if (!p || !isFiniteNum(p.x) || !isFiniteNum(p.y)) return;
+      const w = Math.max(1, canvas.width), h = Math.max(1, canvas.height);
+      const sData = STAGE_DATA[currentStage] || STAGE_DATA[1];
+
+      ctx.fillStyle = sData.bgColor;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(ZOOM_SCALE, ZOOM_SCALE);
+      ctx.translate(-p.x, -p.y);
+
+      const grid = 120;
+      const startX = Math.floor((p.x - w) / grid) * grid - grid;
+      const endX = Math.ceil((p.x + w) / grid) * grid + grid;
+      const startY = Math.floor((p.y - h) / grid) * grid - grid;
+      const endY = Math.ceil((p.y + h) / grid) * grid + grid;
+
+      ctx.strokeStyle = sData.gridColor;
+      ctx.lineWidth = 1.2;
+      for (let gx = startX; gx <= endX; gx += grid) {
+        ctx.beginPath(); ctx.moveTo(gx, startY); ctx.lineTo(gx, endY); ctx.stroke();
+      }
+      for (let gy = startY; gy <= endY; gy += grid) {
+        ctx.beginPath(); ctx.moveTo(startX, gy); ctx.lineTo(endX, gy); ctx.stroke();
+      }
+
+      state.mapProps.forEach(mp => {
+        if (Math.abs(mp.x - p.x) > w || Math.abs(mp.y - p.y) > h) return;
+        ctx.fillStyle = sData.accentColor;
+        ctx.beginPath();
+        ctx.roundRect(mp.x - mp.r / 2, mp.y - mp.r / 2, mp.r, mp.r, 8);
+        ctx.fill();
+      });
+
+      state.fireZones.forEach(f => {
+        if (!isFiniteNum(f.x) || !isFiniteNum(f.y) || !isFiniteNum(f.radius) || f.radius <= 0) return;
+        ctx.fillStyle = 'rgba(217, 70, 239, 0.32)';
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)'; ctx.lineWidth = 2; ctx.stroke();
+      });
+
+      state.supplyBoxes.forEach(b => {
+        draw3DSupplyBox(b);
+      });
+
+      state.coins.forEach(c => {
+        if (!c || !isFiniteNum(c.x) || !isFiniteNum(c.y)) return;
+        if (renderMode === '2d') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(c.x, c.y, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.stroke();
+          return;
+        }
+        const scaleX = Math.max(0.28, Math.abs(Math.cos(c.spin || 0)));
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.ellipse(c.x, c.y + 6, 7 * scaleX, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        ctx.translate(c.x, c.y - 3);
+        ctx.scale(scaleX, 1);
+        ctx.fillStyle = '#ca8a04';
+        ctx.beginPath(); ctx.arc(2.5, 0, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.restore();
+      });
+
+      if (p.weapons['bat'] && !p.inBush) {
+        const batCount = Math.min(6, 1 + p.weapons['bat']);
+        const batOrbit = 95 + p.weapons['bat'] * 8;
+        ctx.strokeStyle = 'rgba(240, 171, 252, 0.14)';
+        ctx.lineWidth = 26 + p.weapons['bat'] * 3;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 8, batOrbit, 0, Math.PI * 2); ctx.stroke();
+
+        for (let i = 0; i < batCount; i++) {
+          const ang = p.batAngle + (i * (Math.PI * 2 / batCount));
+          const bx = p.x + Math.cos(ang) * batOrbit;
+          const by = p.y - 10 + Math.sin(ang) * batOrbit;
+
+          if (renderMode === '3d') {
+            ctx.save();
+            ctx.translate(p.x, p.y - 10);
+            ctx.rotate(ang);
+            const grad = safeLinearGradient(0, -8, 0, 8);
+            if (grad) {
+              grad.addColorStop(0, '#f5d0fe');
+              grad.addColorStop(0.5, '#d946ef');
+              grad.addColorStop(1, '#701a75');
+              ctx.fillStyle = grad;
+            } else {
+              ctx.fillStyle = '#d946ef';
+            }
+            ctx.beginPath();
+            ctx.moveTo(22, -3);
+            ctx.lineTo(batOrbit + 12, -9);
+            ctx.arc(batOrbit + 12, 0, 9, -Math.PI / 2, Math.PI / 2);
+            ctx.lineTo(22, 3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.strokeStyle = 'rgba(240, 171, 252, 0.65)'; ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(bx, by + 10); ctx.stroke();
+            ctx.fillStyle = '#e879f9';
+            ctx.beginPath(); ctx.arc(bx, by + 10, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+          }
+        }
+      }
+
+      const renderables = [{ kind: 'player', y: p.y }];
+      state.zombies.forEach(z => renderables.push({ kind: 'zombie', y: z.y, data: z }));
+      state.bushes.forEach(b => {
+        if (Math.abs(b.x - p.x) < w + 200 && Math.abs(b.y - p.y) < h + 200) {
+          renderables.push({ kind: 'bush', y: b.y + b.h * 0.35, data: b });
+        }
+      });
+      renderables.sort((a, b) => a.y - b.y);
+
+      renderables.forEach(item => {
+        if (item.kind === 'player') {
+          drawPlayer(p);
+        } else if (item.kind === 'zombie') {
+          drawZombie(item.data, sData);
+        } else if (item.kind === 'bush') {
+          drawYellowBush(item.data, p);
+        }
+      });
+
+      const bulletOffsetY = renderMode === '3d' ? -8 : 0;
+      state.bullets.forEach(b => {
+        if (!b || !isFiniteNum(b.x) || !isFiniteNum(b.y) || !isFiniteNum(b.radius) || b.radius <= 0) return;
+        ctx.fillStyle = b.color || '#fde047';
+        ctx.beginPath(); ctx.arc(b.x, b.y + bulletOffsetY, b.radius, 0, Math.PI * 2); ctx.fill();
+        if (b.kind === 'gum') {
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.5)';
+          ctx.beginPath(); ctx.arc(b.x - b.radius * 0.3, b.y + bulletOffsetY - b.radius * 0.3, b.radius * 0.28, 0, Math.PI * 2); ctx.fill();
+        } else if (b.kind === 'missile') {
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+        }
+      });
+
+      state.vfx.forEach(v => {
+        if (!v || !isFiniteNum(v.life) || !isFiniteNum(v.maxLife) || v.maxLife <= 0) return;
+        const alpha = Math.max(0, Math.min(1, v.life / v.maxLife));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (v.type === 'lightning' && isFiniteNum(v.x) && isFiniteNum(v.y)) {
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 5;
+          ctx.beginPath();
+          let lx = v.x, ly = v.y - 260;
+          ctx.moveTo(lx, ly);
+          for (let step = 1; step <= 6; step++) {
+            lx = v.x + (step === 6 ? 0 : (Math.random() - 0.5) * 44);
+            ly = (v.y - 260) + (260 * (step / 6));
+            ctx.lineTo(lx, ly);
+          }
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+          ctx.beginPath(); ctx.arc(v.x, v.y, 45, 0, Math.PI * 2); ctx.fill();
+        } else if (v.type === 'beam' && isFiniteNum(v.x1) && isFiniteNum(v.y1) && isFiniteNum(v.x2) && isFiniteNum(v.y2)) {
+          ctx.strokeStyle = v.color; ctx.lineWidth = v.width; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(v.x1, v.y1 + bulletOffsetY); ctx.lineTo(v.x2, v.y2 + bulletOffsetY); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(3, v.width * 0.35);
+          ctx.beginPath(); ctx.moveTo(v.x1, v.y1 + bulletOffsetY); ctx.lineTo(v.x2, v.y2 + bulletOffsetY); ctx.stroke();
+        } else if (v.type === 'shockwave' && isFiniteNum(v.x) && isFiniteNum(v.y) && isFiniteNum(v.radius) && v.radius > 0) {
+          ctx.strokeStyle = v.color; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2); ctx.stroke();
+        } else if (v.type === 'healPlus' && isFiniteNum(v.x) && isFiniteNum(v.y)) {
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('✚', v.x, v.y);
+        }
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      if (state.screenFlash > 0) {
+        ctx.fillStyle = state.flashColor;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!gameRunning) return;
+      const safeTs = isFiniteNum(timestamp) ? timestamp : performance.now();
+      const safeLast = isFiniteNum(lastTime) ? lastTime : safeTs;
+      const dt = Math.min(0.05, Math.max(0, (safeTs - safeLast) / 1000));
+      lastTime = safeTs;
+      if (!isPaused) update(dt);
+      render();
+      animId = requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('keydown', e => {
+      state.keys[e.code] = true;
+      if ((e.code === 'KeyQ' || e.code === 'Space') && gameRunning && !isPaused) {
+        e.preventDefault();
+        triggerActiveSkill();
+      }
+    });
+    window.addEventListener('keyup', e => { state.keys[e.code] = false; });
+
+    const joystickBase = document.getElementById('joystickBase');
+    const joystickKnob = document.getElementById('joystickKnob');
+
+    window.addEventListener('pointerdown', e => {
+      if (!gameRunning || isPaused) return;
+      if (e.target.closest('button') || e.target.closest('#menuModal') || e.target.closest('#levelUpModal')) return;
+      state.joystick.active = true;
+      state.joystick.pointerId = e.pointerId;
+      state.joystick.startX = e.clientX; state.joystick.startY = e.clientY;
+      joystickBase.style.left = `${e.clientX - 56}px`;
+      joystickBase.style.top = `${e.clientY - 56}px`;
+      joystickBase.classList.remove('opacity-0');
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!state.joystick.active || e.pointerId !== state.joystick.pointerId) return;
+      let dx = e.clientX - state.joystick.startX, dy = e.clientY - state.joystick.startY;
+      const dist = Math.hypot(dx, dy), maxR = 42;
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      state.joystick.dx = dx / maxR; state.joystick.dy = dy / maxR;
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (state.joystick.active && e.pointerId === state.joystick.pointerId) {
+        state.joystick.active = false;
+        state.joystick.dx = 0; state.joystick.dy = 0;
+        joystickBase.classList.add('opacity-0');
+      }
+    });
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+    document.getElementById('nextStageBtn').addEventListener('click', () => {
+      if (currentStage < 5) { currentStage++; renderStageSelect(); startGame(); }
+    });
+
+    function returnToTitle() {
+      gameRunning = false;
+      menuModal.classList.add('hidden');
+      clearScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+      gameScreen.classList.add('hidden');
+      renderStageSelect();
+      startScreen.classList.remove('hidden');
+    }
+
+    document.getElementById('clearToTitleBtn').addEventListener('click', returnToTitle);
+    document.getElementById('overToTitleBtn').addEventListener('click', returnToTitle);
+    document.getElementById('exitToMenuBtn').addEventListener('click', returnToTitle);
+    document.getElementById('activeSkillBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerActiveSkill(); });
+
+    document.getElementById('menuToggleBtn').addEventListener('click', () => {
+      if (!gameRunning) return;
+      isPaused = true;
+      const listEl = document.getElementById('menuWeaponList');
+      listEl.innerHTML = '';
+      const starterInfo = WEAPON_DATA[state.player.starterWeapon];
+      listEl.innerHTML += `<div class="p-2.5 rounded-xl bg-fuchsia-950/60 border border-fuchsia-400/40 flex items-center justify-between text-xs mb-1"><span>⚡ ${starterInfo.skillName}</span> <span class="text-amber-300 font-bold">Lv.${state.player.skillLevel}</span></div>`;
+      Object.keys(state.player.weapons).forEach(wk => {
+        listEl.innerHTML += `<div class="p-2.5 rounded-xl bg-[#130726] border border-purple-500/25 flex items-center justify-between text-xs"><span>${WEAPON_DATA[wk].icon} ${WEAPON_DATA[wk].name}</span> <span class="text-amber-300 font-bold">Lv.${state.player.weapons[wk]}</span></div>`;
+      });
+      menuModal.classList.remove('hidden');
+    });
+
+    document.getElementById('closeMenuBtn').addEventListener('click', () => { menuModal.classList.add('hidden'); isPaused = false; lastTime = performance.now(); });
+    document.getElementById('resumeBtn').addEventListener('click', () => { menuModal.classList.add('hidden'); isPaused = false; lastTime = performance.now(); });
+  </script>
+</body>
+</html>
