@@ -1,9 +1,16 @@
 {
-  "name": "myapp",
+  "name": "gunout",
   "version": "1.0.0",
   "main": "main.js",
   "devDependencies": {
     "electron": "^33.0.0",
-    "@electron/packager": "^18.3.0"
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.gunout.app",
+    "productName": "GunOut",
+    "win": {
+      "target": "portable"
+    }
   }
 }
